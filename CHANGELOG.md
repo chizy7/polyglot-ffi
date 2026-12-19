@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Declared and tested support for Python 3.14 and 3.15 (CI matrix and classifiers)
 - Removed the `tomli` dependency; `tomllib` from the standard library is used directly
 - Packaging: `project.license` is now an SPDX string (setuptools stops accepting the table form on 2027-02-18); build requires setuptools 77+
-- Raised development tool floors: pytest 9.2, pytest-mock 3.15, ruff 0.17, mypy 2.5
+- Raised development tool floors: pytest 9.2, pytest-mock 3.15, black 26.1, ruff 0.17, mypy 2.5
 - CI: bumped `actions/checkout` and `actions/setup-python` to v7 and `codecov/codecov-action` to v7 (using its `files` input)
 
 ### Fixed
