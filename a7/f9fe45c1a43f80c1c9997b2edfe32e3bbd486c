@@ -1,0 +1,62 @@
+.github/workflows/ci.yml
+  s_1b84d8749be223::t_e557bc497853c3 18
+  s_1b84d8749be223::t_5bcd9652c8e41f 22,25,41,43,55,58,86,89,116,119,149,152,179,182
+CHANGELOG.md
+  s_1b84d8749be223::t_e557bc497853c3 13,15
+  s_1b84d8749be223::t_be4210bae10917 14,18
+  s_1b84d8749be223::t_11c6add7820846 16
+  s_1b84d8749be223::t_53d2d32e0f8b6a 17
+README.md
+  s_1b84d8749be223::t_e557bc497853c3 6
+ROADMAP.md
+  s_1b84d8749be223::t_e557bc497853c3 413
+docs/faq.md
+  s_1b84d8749be223::t_e557bc497853c3 45
+docs/installation.md
+  s_1b84d8749be223::t_e557bc497853c3 25
+pyproject.toml
+  s_1b84d8749be223::t_11c6add7820846 2,11-12
+  s_1b84d8749be223::t_e557bc497853c3 10,92,96,112
+  s_1b84d8749be223::t_5bcd9652c8e41f 24-25,39,41,43-44
+  s_1b84d8749be223::t_53d2d32e0f8b6a 42
+src/polyglot_ffi/core/config.py
+  s_1b84d8749be223::t_e557bc497853c3 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "a7f9fe45c1a43f80c1c9997b2edfe32e3bbd486c",
+  "prompts": {},
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:616db228163b234e719b1b3ca218bed63df396df1fa9641266d08d2a872817bd",
+      "stats": {
+        "total_additions": 2,
+        "total_deletions": 2,
+        "accepted_lines": 2,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "pyproject.toml": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"a7f9fe45c1a43f80c1c9997b2edfe32e3bbd486c","tree":"1bdb5a72bcd218a30e819aa4b0cca42fac7d243e","files":{".github/workflows/ci.yml":"eeabd1c42658ea712e3dd1b4651c7f9227233a27","CHANGELOG.md":"143929157e9aacb80ae6535cac587d4b7903ec5c","README.md":"856e06f61b3de740e9e9f305561a7560043cbdfa","ROADMAP.md":"2e74f7be822669e74ea6e1224835a52381d75c91","docs/faq.md":"a44955d447a7d6a1499a6b2b38e9e4e86a24abdd","docs/installation.md":"da860109542bb2c7458a7350ae411295d65cc6ee","pyproject.toml":"7b5e466630bd2b978c221e296249fa00f540a9a6","src/polyglot_ffi/core/config.py":"371853f49814b12ad60d97b66a305b6ceffd1b96"},"digest":"a5b77bc861fec78efd976c37f9e0d9f45d7ff3f03708a22a5e1e9b509bbfb3aa"}
+}
