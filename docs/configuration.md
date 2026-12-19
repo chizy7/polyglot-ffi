@@ -8,6 +8,10 @@ Polyglot FFI uses `polyglot.toml` for project configuration. This file is create
 
 **Location:** Project root directory
 
+If `polyglot.toml` exists, `polyglot-ffi generate` reads it even when you pass a source
+file explicitly, because it can supply OCaml libraries. An invalid file stops generation
+and reports the error with a location and suggestions.
+
 ## Quick Example
 
 ```toml

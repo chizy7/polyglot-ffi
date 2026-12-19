@@ -343,14 +343,22 @@ class OCamlParser:
                 params.append(IRParameter(name=param_name, type=param_type))
             except ParseError as e:
                 raise ParseError(
-                    f"Error parsing parameter {i+1} of function '{name}': {e}", line=line_num
-                )
+                    f"Error parsing parameter {i+1} of function '{name}': {e.message}",
+                    file_path=e.context.file_path,
+                    line=line_num,
+                    suggestions=e.suggestions,
+                ) from e
 
         # Parse return type
         try:
             return_type = self._parse_type(return_type_str, line_num)
         except ParseError as e:
-            raise ParseError(f"Error parsing return type of function '{name}': {e}", line=line_num)
+            raise ParseError(
+                f"Error parsing return type of function '{name}': {e.message}",
+                file_path=e.context.file_path,
+                line=line_num,
+                suggestions=e.suggestions,
+            ) from e
 
         return IRFunction(name=name, params=params, return_type=return_type, doc="")
 

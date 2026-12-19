@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Parse tuple elements before applying OCaml `list` and `option` to the correct group. Report unsupported higher-order types without splitting their inner arrows (#68).
+- `generate` reports invalid project configuration before starting and shows source parse errors with a single location.
 
 ## [0.5.2] - 2025-11-03
 

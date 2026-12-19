@@ -144,65 +144,49 @@ def generate(
     # Use local verbose flag OR global verbose flag (support both positions)
     verbose = verbose or ctx.obj.get("global_verbose", False)
 
-    # If no source file provided, look for config
-    config = None
-    ocaml_libraries = None
-    if not source_file:
-        config_path = Path.cwd() / "polyglot.toml"
-        if not config_path.exists():
-            console.print("[red]Error:[/red] No source file provided and no polyglot.toml found")
-            console.print("\nUsage: polyglot-ffi generate <source_file>")
-            console.print("   or: polyglot-ffi generate (with polyglot.toml in current directory)")
-            sys.exit(1)
-
-        console.print(f"Using config: {config_path}")
-
-        # Load config to get libraries and other settings
-        from polyglot_ffi.core.config import load_config, validate_config
-
-        try:
-            config = load_config(config_path)
-            ocaml_libraries = config.source.libraries if config.source.libraries else None
-
-            # Validate config and show warnings
-            warnings = validate_config(config)
-            if warnings:
-                console.print("\n[yellow]Configuration warnings:[/yellow]")
-                for warning in warnings:
-                    console.print(f"  [yellow]⚠[/yellow] {warning}")
-
-                # If no targets are enabled, provide helpful suggestions
-                if "No target languages are enabled" in warnings:
-                    console.print("\n[yellow]Suggestions:[/yellow]")
-                    console.print(
-                        "  • Set 'enabled = true' for at least one target in polyglot.toml"
-                    )
-                    console.print(
-                        "  • Or use --target flag to specify targets: polyglot-ffi generate --target python"  # noqa: E501
-                    )
-                    console.print("  • Run 'polyglot-ffi check' to validate your configuration")
-                    console.print()
-
-            # Get source file from config if not provided
-            if config.source.files and len(config.source.files) > 0:
-                source_dir = config.source.dir or "src"
-                source_file = str(Path(source_dir) / config.source.files[0])
-        except Exception as e:
-            if verbose:
-                console.print(f"[yellow]Warning:[/yellow] Could not load config: {e}")
-    else:
-        # Even if source file is provided, try to load config for libraries
-        config_path = Path.cwd() / "polyglot.toml"
-        if config_path.exists():
-            from polyglot_ffi.core.config import load_config
-
-            try:
-                config = load_config(config_path)
-                ocaml_libraries = config.source.libraries if config.source.libraries else None
-            except Exception:
-                pass  # Silently ignore config errors when using direct source file
+    config_path = Path.cwd() / "polyglot.toml"
+    if not source_file and not config_path.exists():
+        console.print("[red]Error:[/red] No source file provided and no polyglot.toml found")
+        console.print("\nUsage: polyglot-ffi generate <source_file>")
+        console.print("   or: polyglot-ffi generate (with polyglot.toml in current directory)")
+        sys.exit(1)
 
     try:
+        ocaml_libraries = None
+        if config_path.exists():
+            from polyglot_ffi.core.config import load_config, validate_config
+
+            if not source_file:
+                console.print(f"Using config: {config_path}")
+
+            config = load_config(config_path)
+            ocaml_libraries = config.source.libraries or None
+
+            if not source_file:
+                # Validate config and show warnings
+                warnings = validate_config(config)
+                if warnings:
+                    console.print("\n[yellow]Configuration warnings:[/yellow]")
+                    for warning in warnings:
+                        console.print(f"  [yellow]⚠[/yellow] {warning}")
+
+                    # If no targets are enabled, provide helpful suggestions
+                    if "No target languages are enabled" in warnings:
+                        console.print("\n[yellow]Suggestions:[/yellow]")
+                        console.print(
+                            "  • Set 'enabled = true' for at least one target in polyglot.toml"
+                        )
+                        console.print(
+                            "  • Or use --target flag to specify targets: polyglot-ffi generate --target python"  # noqa: E501
+                        )
+                        console.print("  • Run 'polyglot-ffi check' to validate your configuration")
+                        console.print()
+
+                # Get source file from config if not provided
+                if config.source.files and len(config.source.files) > 0:
+                    source_dir = config.source.dir or "src"
+                    source_file = str(Path(source_dir) / config.source.files[0])
+
         from rich.progress import BarColumn, TaskProgressColumn, TimeRemainingColumn
 
         with Progress(
