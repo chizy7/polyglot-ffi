@@ -6,7 +6,7 @@ pyproject.toml
 {
   "schema_version": "authorship/3.0.0",
   "autter_version": "3.16.0",
-  "base_commit_sha": "a85dd519b7031f846fa323508d7299f0fc2fa625",
+  "base_commit_sha": "e1895d1688e8c8736f8487260b499c8e56f1e7df",
   "branch": "chore/drop-py310-bump-deps",
   "prompts": {
     "s_1b84d8749be223": {
@@ -54,5 +54,5 @@ pyproject.toml
       }
     }
   },
-  "integrity": {"v":1,"commit":"a85dd519b7031f846fa323508d7299f0fc2fa625","tree":"1bdb5a72bcd218a30e819aa4b0cca42fac7d243e","files":{"CHANGELOG.md":"143929157e9aacb80ae6535cac587d4b7903ec5c","pyproject.toml":"7b5e466630bd2b978c221e296249fa00f540a9a6"},"digest":"110e47fa3ed312d26e0b857f508438cdcae6f4c16f94080f7ebe52414edac64e"}
+  "integrity": {"v":1,"commit":"e1895d1688e8c8736f8487260b499c8e56f1e7df","tree":"1bdb5a72bcd218a30e819aa4b0cca42fac7d243e","files":{"CHANGELOG.md":"143929157e9aacb80ae6535cac587d4b7903ec5c","pyproject.toml":"7b5e466630bd2b978c221e296249fa00f540a9a6"},"digest":"b1fcf660c3117252532764c7ce1dc4f17f774a4c379c1c8d64c60b4579b37313"}
 }
