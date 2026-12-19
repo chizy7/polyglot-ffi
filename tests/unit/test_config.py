@@ -2,8 +2,6 @@
 Unit tests for configuration module.
 """
 
-import sys
-
 import pytest
 
 from polyglot_ffi.core.config import (
@@ -57,27 +55,6 @@ class TestPolyglotConfigValidation:
 
 class TestLoadConfigErrors:
     """Test load_config error handling."""
-
-    def test_tomllib_not_available_error(self, monkeypatch, tmp_path):
-        """Test error when tomllib is not available."""
-        # Mock tomllib to be None
-        import polyglot_ffi.core.config as config_module
-
-        original_tomllib = config_module.tomllib
-        monkeypatch.setattr(config_module, "tomllib", None)
-
-        config_file = tmp_path / "polyglot.toml"
-        config_file.write_text("[project]\nname = 'test'")
-
-        try:
-            with pytest.raises(ConfigurationError) as exc_info:
-                load_config(config_file)
-
-            assert "TOML library not available" in str(exc_info.value)
-            assert "pip install tomli" in str(exc_info.value)
-        finally:
-            # Restore original
-            monkeypatch.setattr(config_module, "tomllib", original_tomllib)
 
     def test_toml_syntax_error_with_bracket_suggestion(self, tmp_path):
         """Test TOML syntax error with bracket mismatch."""
@@ -262,39 +239,3 @@ output_dir = "out"
         error_str = str(exc_info.value)
         # Should have generic suggestions
         assert "Invalid configuration" in error_str or "TOML" in error_str
-
-
-class TestPythonVersionCompatibility:
-    """Test Python version compatibility for tomli import."""
-
-    @pytest.mark.skipif(
-        sys.version_info >= (3, 11),
-        reason="tomli is only installed on Python < 3.11; on 3.11+ tomllib comes from stdlib",
-    )
-    def test_tomli_import_on_old_python(self, monkeypatch):
-        """Verify the tomli fallback resolves on Python < 3.11."""
-        import sys
-
-        import polyglot_ffi.core.config as config_module
-
-        # Save original version (tomllib is restored via importlib.reload below)
-        original_version = sys.version_info
-
-        try:
-            # Simulate Python 3.10
-            monkeypatch.setattr(sys, "version_info", (3, 10, 0, "final", 0))
-
-            # Force reload to trigger the import logic
-            import importlib
-
-            importlib.reload(config_module)
-
-            # tomllib should be imported from tomli on Python < 3.11
-            assert (
-                config_module.tomllib is not None
-            ), "tomllib should be available via tomli fallback"
-
-        finally:
-            # Restore original values
-            monkeypatch.setattr(sys, "version_info", original_version)
-            importlib.reload(config_module)
