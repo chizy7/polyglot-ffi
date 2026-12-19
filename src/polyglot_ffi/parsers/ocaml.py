@@ -25,11 +25,33 @@ from polyglot_ffi.ir.types import (
     ir_list,
     ir_option,
     ir_primitive,
+    ir_tuple,
 )
 from polyglot_ffi.utils.errors import (
     ParseError,
     suggest_type_fix,
 )
+
+
+def _split_type(text: str, separator: str, line_num: int) -> list[str]:
+    """Split only at operators outside parentheses, preserving nested type expressions."""
+    parts = []
+    start = depth = 0
+    for match in re.finditer(r"\(|\)|->|\*", text):
+        token = match.group()
+        if token == "(":
+            depth += 1
+        elif token == ")":
+            depth -= 1
+            if depth < 0:
+                raise ParseError("Unbalanced parentheses in type", line=line_num)
+        elif depth == 0 and token == separator:
+            parts.append(text[start : match.start()].strip())
+            start = match.end()
+    if depth:
+        raise ParseError("Unbalanced parentheses in type", line=line_num)
+    parts.append(text[start:].strip())
+    return parts
 
 
 class OCamlParser:
@@ -296,8 +318,10 @@ class OCamlParser:
         name = match.group(1)
         type_sig = match.group(2).strip()
 
-        # Split by '->' to get parameter types and return type
-        parts = [p.strip() for p in type_sig.split("->")]
+        parts = _split_type(type_sig, "->", line_num)
+        while len(parts) == 1 and type_sig.startswith("(") and type_sig.endswith(")"):
+            type_sig = type_sig[1:-1].strip()
+            parts = _split_type(type_sig, "->", line_num)
 
         if len(parts) < 2:
             raise ParseError(
@@ -347,6 +371,16 @@ class OCamlParser:
         if type_str in self.PRIMITIVE_TYPES:
             return self.PRIMITIVE_TYPES[type_str]
 
+        if "->" in type_str:
+            raise ParseError(f"Unsupported higher-order type: '{type_str}'", line=line_num)
+        if "," in type_str:
+            raise ParseError(f"Unsupported multi-argument type: '{type_str}'", line=line_num)
+
+        # Postfix constructors bind to one tuple element unless the tuple is grouped.
+        parts = _split_type(type_str, "*", line_num)
+        if len(parts) > 1:
+            return ir_tuple(*(self._parse_type(part, line_num) for part in parts))
+
         # Check for option types: "X option"
         option_match = self.OPTION_PATTERN.match(type_str)
         if option_match:
@@ -361,19 +395,8 @@ class OCamlParser:
             inner_type = self._parse_type(inner_type_str, line_num)
             return ir_list(inner_type)
 
-        # Check for tuple types: "X * Y" or "X * Y * Z"
-        if " * " in type_str:
-            # Handle parentheses around tuples
-            if type_str.startswith("(") and type_str.endswith(")"):
-                type_str = type_str[1:-1].strip()
-
-            # Split by * and parse each component
-            parts = [p.strip() for p in type_str.split("*")]
-            tuple_types = [self._parse_type(part, line_num) for part in parts]
-
-            from polyglot_ffi.ir.types import ir_tuple
-
-            return ir_tuple(*tuple_types)
+        if type_str.startswith("(") and type_str.endswith(")"):
+            return self._parse_type(type_str[1:-1], line_num)
 
         # Check for type variables: 'a, 'b, etc.
         if self.TYPE_VAR_PATTERN.match(type_str):

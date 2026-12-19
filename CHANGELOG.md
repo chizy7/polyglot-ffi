@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: bumped `actions/checkout` and `actions/setup-python` to v7 and `codecov/codecov-action` to v7 (using its `files` input)
 
 ### Fixed
+- Parse tuple elements before applying OCaml `list` and `option` to the correct group. Report unsupported higher-order types without splitting their inner arrows (#68).
 
 ## [0.5.2] - 2025-11-03
 
