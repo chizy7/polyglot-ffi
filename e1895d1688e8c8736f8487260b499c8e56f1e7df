@@ -1,0 +1,58 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_53d2d32e0f8b6a 17
+pyproject.toml
+  s_1b84d8749be223::t_53d2d32e0f8b6a 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "a85dd519b7031f846fa323508d7299f0fc2fa625",
+  "branch": "chore/drop-py310-bump-deps",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:616db228163b234e719b1b3ca218bed63df396df1fa9641266d08d2a872817bd",
+      "total_additions": 2,
+      "total_deletions": 2,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:616db228163b234e719b1b3ca218bed63df396df1fa9641266d08d2a872817bd",
+      "stats": {
+        "total_additions": 2,
+        "total_deletions": 2,
+        "accepted_lines": 2,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "pyproject.toml": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"a85dd519b7031f846fa323508d7299f0fc2fa625","tree":"1bdb5a72bcd218a30e819aa4b0cca42fac7d243e","files":{"CHANGELOG.md":"143929157e9aacb80ae6535cac587d4b7903ec5c","pyproject.toml":"7b5e466630bd2b978c221e296249fa00f540a9a6"},"digest":"110e47fa3ed312d26e0b857f508438cdcae6f4c16f94080f7ebe52414edac64e"}
+}
