@@ -9,7 +9,7 @@ from polyglot_ffi.generators.c_stubs_gen import CStubGenerator
 from polyglot_ffi.generators.ctypes_gen import CtypesGenerator
 from polyglot_ffi.generators.dune_gen import DuneGenerator
 from polyglot_ffi.generators.python_gen import PythonGenerator
-from polyglot_ffi.parsers.ocaml import ParseError, parse_mli_file
+from polyglot_ffi.parsers.ocaml import parse_mli_file
 from polyglot_ffi.utils.naming import sanitize_module_name
 
 
@@ -109,10 +109,7 @@ def generate_bindings(
     if verbose:
         print(f"Parsing {source_file}...")
 
-    try:
-        ir_module = parse_mli_file(source_path)
-    except ParseError as e:
-        raise ValueError(f"Parse error: {e}")
+    ir_module = parse_mli_file(source_path)
 
     if verbose:
         print(f"✓ Found {len(ir_module.functions)} function(s)")
