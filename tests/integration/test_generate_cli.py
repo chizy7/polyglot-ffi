@@ -1,0 +1,60 @@
+"""Exercise generate errors through the public command-line interface."""
+
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from polyglot_ffi.cli.main import cli
+
+
+@pytest.mark.parametrize(
+    ("config_text", "diagnostic"),
+    [
+        ('[project\nname = "x"\n', "TOML syntax error"),
+        ('[project]\nname = "x"\n', "Invalid configuration"),
+    ],
+)
+@pytest.mark.parametrize("explicit_source", [False, True])
+def test_generate_reports_invalid_config(
+    tmp_path, monkeypatch, config_text, diagnostic, explicit_source
+):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("polyglot.toml").write_text(config_text, encoding="utf-8")
+    Path("example.mli").write_text("val greet : string -> string\n", encoding="utf-8")
+    args = ["generate", "example.mli"] if explicit_source else ["generate"]
+    result = runner.invoke(cli, args)
+
+    assert result.exit_code == 1, result.output
+    assert diagnostic in result.output
+    assert "polyglot.toml" in result.output
+    assert "Suggestions:" in result.output
+    assert "source_file is required" not in result.output
+    assert "Parsing source file" not in result.output
+    assert not Path("generated").exists()
+
+
+def test_generate_keeps_the_parse_error_location(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("example.mli").write_text("\nval greet : string -> unsupported?!\n", encoding="utf-8")
+    result = runner.invoke(cli, ["generate", "example.mli"])
+
+    assert result.exit_code == 1, result.output
+    assert "Unsupported type" in result.output
+    assert result.output.count("example.mli:2") == 1
+    assert "at line 2" not in result.output
+    assert "Parse error:" not in result.output
+    assert not Path("generated").exists()
+
+
+def test_generate_accepts_explicit_source_without_a_config(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("example.mli").write_text("val greet : string -> string\n", encoding="utf-8")
+    result = runner.invoke(cli, ["generate", "example.mli", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "Dry run" in result.output
+    assert not Path("generated").exists()
