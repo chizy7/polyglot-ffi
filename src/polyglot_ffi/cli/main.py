@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import click
+from polyglot_ffi import __version__
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
@@ -13,7 +14,7 @@ console = Console()
 
 
 @click.group()
-@click.version_option(version="0.5.2", prog_name="polyglot-ffi")
+@click.version_option(version=__version__, prog_name="polyglot-ffi")
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output")
 @click.pass_context
 def cli(ctx: click.Context, verbose: bool) -> None:

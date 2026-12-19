@@ -8,7 +8,7 @@
 
 Polyglot FFI aims to eliminate FFI boilerplate by automatically generating type-safe, memory-safe bindings between programming languages. Our goal is to support multiple source and target languages with excellent developer experience.
 
-### Current Version: **v0.5.1** 
+### Current Version: **v0.5.2** 
 
 ---
 

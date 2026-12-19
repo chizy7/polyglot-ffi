@@ -2,7 +2,12 @@
 Polyglot FFI - Automatic FFI bindings generator for polyglot projects.
 """
 
-__version__ = "0.5.2"
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    __version__ = version("polyglot-ffi")
+except PackageNotFoundError:
+    __version__ = "0.5.2"
 __author__ = "Chizaram Chibueze"
 __license__ = "MIT"
 
