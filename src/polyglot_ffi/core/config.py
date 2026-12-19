@@ -4,18 +4,9 @@ Configuration file parsing and validation.
 Support for polyglot.toml configuration files.
 """
 
-import sys
+import tomllib
 from pathlib import Path
 from typing import Any
-
-# Handle tomli/tomllib (Python < 3.11 needs tomli)
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    try:
-        import tomli as tomllib
-    except ImportError:
-        tomllib = None  # type: ignore
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -120,16 +111,6 @@ def load_config(config_path: Path) -> PolyglotConfig:
     Raises:
         ConfigurationError: If configuration is invalid
     """
-    if tomllib is None:
-        raise ConfigurationError(
-            message="TOML library not available",
-            config_path=config_path,
-            suggestions=[
-                "Install tomli: pip install tomli",
-                "Upgrade to Python 3.11+ which includes tomllib",
-            ],
-        )
-
     if not config_path.exists():
         raise ConfigurationError(
             message=f"Configuration file not found: {config_path}",

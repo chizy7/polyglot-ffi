@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=65.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,8 +7,9 @@ name = "polyglot-ffi"
 version = "0.5.2"
 description = "Automatic FFI bindings generator for polyglot projects"
 readme = "README.md"
-requires-python = ">=3.10"
-license = {text = "MIT"}
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     {name = "Chizaram Chibueze", email = "chizy@chizyhub.com"}
 ]
@@ -17,10 +18,11 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Software Development :: Code Generators",
     "Topic :: Software Development :: Libraries",
 ]
@@ -28,19 +30,18 @@ classifiers = [
 dependencies = [
     "click>=8.1.0",
     "rich>=13.0.0",
-    "tomli>=2.0.0; python_version < '3.11'",
     "pydantic>=2.0.0",
     "watchdog>=3.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=9.0.0",
+    "pytest>=9.2.0",
     "pytest-cov>=7.0.0",
-    "pytest-mock>=3.10.0",
-    "black>=24.0.0,<27.0.0",
-    "ruff>=0.15.0",
-    "mypy>=2.0.0",
+    "pytest-mock>=3.15.0",
+    "black>=26.1.0,<27.0.0",
+    "ruff>=0.17.0",
+    "mypy>=2.5.0",
 ]
 
 [project.scripts]
@@ -88,11 +89,11 @@ exclude_lines = [
 
 [tool.black]
 line-length = 100
-target-version = ['py310', 'py311', 'py312', 'py313']
+target-version = ['py311', 'py312', 'py313', 'py314']
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP"]
@@ -108,7 +109,7 @@ select = ["E", "F", "I", "N", "W", "UP"]
 "tests/unit/test_errors.py" = ["N802"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
