@@ -1,0 +1,125 @@
+.github/workflows/ci.yml
+  s_1b84d8749be223::t_e557bc497853c3 18
+  s_1b84d8749be223::t_5bcd9652c8e41f 22,25,41,43,55,58,86,89,116,119,149,152,179,182
+.github/workflows/release.yml
+  s_1b84d8749be223::t_5bcd9652c8e41f 18,21,46,49,79,161
+CHANGELOG.md
+  s_1b84d8749be223::t_e557bc497853c3 13,15
+  s_1b84d8749be223::t_be4210bae10917 14,17-18
+  s_1b84d8749be223::t_11c6add7820846 16
+README.md
+  s_1b84d8749be223::t_e557bc497853c3 6
+ROADMAP.md
+  s_1b84d8749be223::t_e557bc497853c3 413
+docs/faq.md
+  s_1b84d8749be223::t_e557bc497853c3 45
+docs/installation.md
+  s_1b84d8749be223::t_e557bc497853c3 25
+pyproject.toml
+  s_1b84d8749be223::t_11c6add7820846 2,11-12
+  s_1b84d8749be223::t_e557bc497853c3 10,92,96,112
+  s_1b84d8749be223::t_5bcd9652c8e41f 24-25,39,41,43-44
+src/polyglot_ffi/core/config.py
+  s_1b84d8749be223::t_e557bc497853c3 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "b3a644edb22e27a5d1e9754a92347ad79bde6233",
+  "branch": "chore/drop-py310-bump-deps",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:616db228163b234e719b1b3ca218bed63df396df1fa9641266d08d2a872817bd",
+      "total_additions": 50,
+      "total_deletions": 121,
+      "accepted_lines": 45,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:616db228163b234e719b1b3ca218bed63df396df1fa9641266d08d2a872817bd",
+      "stats": {
+        "total_additions": 50,
+        "total_deletions": 121,
+        "accepted_lines": 45,
+        "overriden_lines": 0,
+        "files": {
+          ".github/workflows/ci.yml": {
+            "total_additions": 16,
+            "total_deletions": 16,
+            "accepted_lines": 15,
+            "overriden_lines": 0
+          },
+          ".github/workflows/release.yml": {
+            "total_additions": 6,
+            "total_deletions": 6,
+            "accepted_lines": 6,
+            "overriden_lines": 0
+          },
+          "CHANGELOG.md": {
+            "total_additions": 9,
+            "total_deletions": 3,
+            "accepted_lines": 6,
+            "overriden_lines": 0
+          },
+          "README.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "ROADMAP.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/faq.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/installation.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "pyproject.toml": {
+            "total_additions": 14,
+            "total_deletions": 13,
+            "accepted_lines": 13,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/core/config.py": {
+            "total_additions": 1,
+            "total_deletions": 20,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_config.py": {
+            "total_additions": 0,
+            "total_deletions": 59,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"b3a644edb22e27a5d1e9754a92347ad79bde6233","tree":"374e1660059f4ee71b604d5e7195756f9f6a7ba3","files":{".github/workflows/ci.yml":"eeabd1c42658ea712e3dd1b4651c7f9227233a27",".github/workflows/release.yml":"1a02b2efd44ca34160dd98f2e6a4b9b1ca9166c3","CHANGELOG.md":"d628b2aee107d4b5fdde06fd7570dae23438f513","README.md":"856e06f61b3de740e9e9f305561a7560043cbdfa","ROADMAP.md":"2e74f7be822669e74ea6e1224835a52381d75c91","docs/faq.md":"a44955d447a7d6a1499a6b2b38e9e4e86a24abdd","docs/installation.md":"da860109542bb2c7458a7350ae411295d65cc6ee","pyproject.toml":"7bc22971386fe2fad60e1d2337467b55035985ae","src/polyglot_ffi/core/config.py":"371853f49814b12ad60d97b66a305b6ceffd1b96"},"digest":"585d81058f77ce04a0ce23ad6968dd9d5e410341b2368f39cb127e23600033be"}
+}
