@@ -138,6 +138,33 @@ class TestTupleTypes:
             OCamlParser.parse_string(f"\nval f : {signature}")
         assert error.value.context.line == 2
 
+    @pytest.mark.parametrize("signature", ["(int) * (string)", "((int) * (string))"])
+    def test_value_with_parenthesised_tuple_is_not_unbalanced(self, signature):
+        """Balanced parentheses are not reported as unbalanced."""
+        with pytest.raises(ParseError, match="at least one parameter and return type") as error:
+            OCamlParser.parse_string(f"\nval f : {signature}")
+        assert error.value.context.line == 2
+
+    def test_grouped_signature_with_parenthesised_parameters(self):
+        """Only parentheses that wrap the whole signature are removed."""
+        func = OCamlParser.parse_string("val f : ((int) * (string) -> bool)").functions[0]
+        assert [p.type for p in func.params] == [ir_tuple(INT, STRING)]
+        assert func.return_type == BOOL
+
+    def test_many_redundant_parentheses(self):
+        """Redundant grouping does not count towards the nesting limit."""
+        signature = "(" * 500 + "int" + ")" * 500
+        func = OCamlParser.parse_string(f"val f : {signature} -> int").functions[0]
+        assert func.params[0].type == INT
+
+    @pytest.mark.parametrize("constructor", ["list", "option"])
+    def test_deeply_nested_type_is_a_parse_error(self, constructor):
+        """Very deep nesting reports a ParseError with the line, not RecursionError."""
+        signature = "int" + f" {constructor}" * 2000
+        with pytest.raises(ParseError, match="nested more than") as error:
+            OCamlParser.parse_string(f"\nval f : {signature} -> int")
+        assert error.value.context.line == 2
+
     def test_pair(self):
         """Test parsing a pair (2-tuple)."""
         code = "val pair : string -> int * string"

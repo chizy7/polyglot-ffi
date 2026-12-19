@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: bumped `actions/checkout` and `actions/setup-python` to v7 and `codecov/codecov-action` to v7 (using its `files` input)
 
 ### Fixed
-- Parse tuple elements before applying OCaml `list` and `option` to the correct group. Report unsupported higher-order types without splitting their inner arrows (#68).
-- `generate` reports invalid project configuration before starting and shows source parse errors with a single location.
+- Parse tuple elements before applying OCaml `list` and `option` to the correct group. Report unsupported higher-order types without splitting their inner arrows; balanced parentheses are no longer reported as unbalanced, and very deeply nested types report a parse error (#68).
+- `generate` reports invalid project configuration before starting and shows source parse errors with a single location, including a configuration that lists no source files (#72).
 
 ## [0.5.2] - 2025-11-03
 

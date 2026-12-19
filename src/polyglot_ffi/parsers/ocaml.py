@@ -54,6 +54,31 @@ def _split_type(text: str, separator: str, line_num: int) -> list[str]:
     return parts
 
 
+def _strip_enclosing_parens(text: str) -> str:
+    """Remove parentheses that wrap the whole expression: "((a * b))" -> "a * b".
+
+    "(a) * (b)" is returned unchanged, because its first parenthesis closes early.
+    """
+    text = text.strip()
+    while text.startswith("(") and text.endswith(")"):
+        depth = 0
+        for index, char in enumerate(text):
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+        if depth != 0 or index != len(text) - 1:
+            break
+        text = text[1:-1].strip()
+    return text
+
+
+# Deeper nesting than this is reported as a ParseError instead of a RecursionError.
+MAX_TYPE_NESTING = 50
+
+
 class OCamlParser:
     """
     Parse OCaml .mli interface files into IR.
@@ -319,9 +344,9 @@ class OCamlParser:
         type_sig = match.group(2).strip()
 
         parts = _split_type(type_sig, "->", line_num)
-        while len(parts) == 1 and type_sig.startswith("(") and type_sig.endswith(")"):
-            type_sig = type_sig[1:-1].strip()
-            parts = _split_type(type_sig, "->", line_num)
+        if len(parts) == 1:
+            # A signature may be grouped as a whole: "(int -> int)"
+            parts = _split_type(_strip_enclosing_parens(type_sig), "->", line_num)
 
         if len(parts) < 2:
             raise ParseError(
@@ -362,7 +387,7 @@ class OCamlParser:
 
         return IRFunction(name=name, params=params, return_type=return_type, doc="")
 
-    def _parse_type(self, type_str: str, line_num: int) -> IRType:
+    def _parse_type(self, type_str: str, line_num: int, depth: int = 0) -> IRType:
         """
         Parse a type string into an IRType.
 
@@ -374,6 +399,11 @@ class OCamlParser:
         - Records and Variants: (complex type definitions)
         """
         type_str = type_str.strip()
+
+        if depth > MAX_TYPE_NESTING:
+            raise ParseError(
+                f"Type is nested more than {MAX_TYPE_NESTING} levels deep", line=line_num
+            )
 
         # Check for primitive types
         if type_str in self.PRIMITIVE_TYPES:
@@ -387,24 +417,25 @@ class OCamlParser:
         # Postfix constructors bind to one tuple element unless the tuple is grouped.
         parts = _split_type(type_str, "*", line_num)
         if len(parts) > 1:
-            return ir_tuple(*(self._parse_type(part, line_num) for part in parts))
+            return ir_tuple(*(self._parse_type(part, line_num, depth + 1) for part in parts))
 
         # Check for option types: "X option"
         option_match = self.OPTION_PATTERN.match(type_str)
         if option_match:
             inner_type_str = option_match.group(1).strip()
-            inner_type = self._parse_type(inner_type_str, line_num)
+            inner_type = self._parse_type(inner_type_str, line_num, depth + 1)
             return ir_option(inner_type)
 
         # Check for list types: "X list"
         list_match = self.LIST_PATTERN.match(type_str)
         if list_match:
             inner_type_str = list_match.group(1).strip()
-            inner_type = self._parse_type(inner_type_str, line_num)
+            inner_type = self._parse_type(inner_type_str, line_num, depth + 1)
             return ir_list(inner_type)
 
-        if type_str.startswith("(") and type_str.endswith(")"):
-            return self._parse_type(type_str[1:-1], line_num)
+        inner = _strip_enclosing_parens(type_str)
+        if inner != type_str:
+            return self._parse_type(inner, line_num, depth + 1)
 
         # Check for type variables: 'a, 'b, etc.
         if self.TYPE_VAR_PATTERN.match(type_str):

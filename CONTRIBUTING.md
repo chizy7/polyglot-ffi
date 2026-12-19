@@ -129,8 +129,26 @@ polyglot-ffi/
 2. Add/update tests
 3. Ensure all tests pass
 4. Update CHANGELOG.md
-5. Create PR with clear description
-6. Address review feedback
+5. Sign your commits (see below)
+6. Create PR with clear description, using the PR template
+7. Address review feedback
+
+### Signed Commits
+
+The `master` branch only accepts commits with a verified signature, so a PR with unsigned commits cannot be merged as is. Set up signing once:
+
+```bash
+# Sign with an SSH key (a GPG key also works)
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --global commit.gpgsign true
+```
+
+Then add the same key to your GitHub account as a **signing key**. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits). To sign commits you have already pushed, run `git rebase --exec 'git commit --amend --no-edit -S' master` and force-push your branch.
+
+### PR Titles
+
+PRs are squash-merged, so the PR title becomes the commit message. Use the conventional style the history follows, e.g. `fix(parser): ...`, `feat(cli): ...`, `docs: ...`, `chore: ...`.
 
 ## Reporting Issues
 

@@ -58,3 +58,49 @@ def test_generate_accepts_explicit_source_without_a_config(tmp_path, monkeypatch
     assert result.exit_code == 0, result.output
     assert "Dry run" in result.output
     assert not Path("generated").exists()
+
+
+VALID_CONFIG = """\
+[project]
+name = "example"
+version = "0.1.0"
+
+[source]
+language = "ocaml"
+dir = "."
+files = {files}
+libraries = ["str"]
+
+[[targets]]
+language = "python"
+enabled = true
+"""
+
+
+@pytest.mark.parametrize("explicit_source", [False, True])
+def test_generate_uses_libraries_from_config(tmp_path, monkeypatch, explicit_source):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("polyglot.toml").write_text(VALID_CONFIG.format(files='["example.mli"]'), encoding="utf-8")
+    Path("example.mli").write_text("val greet : string -> string\n", encoding="utf-8")
+    args = ["generate", "example.mli"] if explicit_source else ["generate"]
+    result = runner.invoke(cli, args)
+
+    assert result.exit_code == 0, result.output
+    dune = Path("generated/dune").read_text(encoding="utf-8")
+    assert "(libraries ctypes str)" in dune
+
+
+def test_generate_reports_config_without_source_files(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("polyglot.toml").write_text(VALID_CONFIG.format(files="[]"), encoding="utf-8")
+    result = runner.invoke(cli, ["generate"])
+
+    assert result.exit_code == 1, result.output
+    assert "No source files are configured" in result.output
+    assert "polyglot.toml" in result.output
+    assert "Suggestions:" in result.output
+    assert "source_file is required" not in result.output
+    assert "Parsing source file" not in result.output
+    assert not Path("generated").exists()

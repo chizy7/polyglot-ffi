@@ -186,6 +186,17 @@ def generate(
                 if config.source.files and len(config.source.files) > 0:
                     source_dir = config.source.dir or "src"
                     source_file = str(Path(source_dir) / config.source.files[0])
+                else:
+                    from polyglot_ffi.utils.errors import ConfigurationError
+
+                    raise ConfigurationError(
+                        "No source files are configured",
+                        config_path=config_path,
+                        suggestions=[
+                            "List at least one .mli file in the 'files' key of the source section",
+                            "Or pass the file directly: polyglot-ffi generate <source_file>",
+                        ],
+                    )
 
         from rich.progress import BarColumn, TaskProgressColumn, TimeRemainingColumn
 
