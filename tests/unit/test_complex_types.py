@@ -4,7 +4,7 @@ Tests for parsing complex types: options, lists, tuples, records, and variants.
 
 import pytest
 
-from polyglot_ffi.ir.types import TypeKind
+from polyglot_ffi.ir.types import BOOL, INT, STRING, TypeKind, ir_list, ir_option, ir_tuple
 from polyglot_ffi.parsers.ocaml import OCamlParser, ParseError
 
 
@@ -96,6 +96,47 @@ class TestListTypes:
 
 class TestTupleTypes:
     """Test parsing of tuple types."""
+
+    @pytest.mark.parametrize(
+        ("expression", "expected"),
+        [
+            ("int * string list", ir_tuple(INT, ir_list(STRING))),
+            ("int * string option", ir_tuple(INT, ir_option(STRING))),
+            ("(int * string) list", ir_list(ir_tuple(INT, STRING))),
+            ("(int * (string * bool))", ir_tuple(INT, ir_tuple(STRING, BOOL))),
+            ("(int)", INT),
+            ("(int list)", ir_list(INT)),
+            ("int*string", ir_tuple(INT, STRING)),
+            ("int*string list option*bool", ir_tuple(INT, ir_option(ir_list(STRING)), BOOL)),
+        ],
+    )
+    def test_type_precedence(self, expression, expected):
+        """Parse the same type on either side of the signature arrow."""
+        func = OCamlParser.parse_string(f"val f : {expression} -> {expression}").functions[0]
+        assert [p.type for p in func.params] == [expected]
+        assert func.return_type == expected
+
+    def test_grouped_signature(self):
+        """Grouping a whole signature does not turn its parameter into a callback."""
+        func = OCamlParser.parse_string("val f : ((int * string) -> bool)").functions[0]
+        assert [p.type for p in func.params] == [ir_tuple(INT, STRING)]
+        assert func.return_type == BOOL
+
+    @pytest.mark.parametrize(
+        ("signature", "message"),
+        [
+            ("(int -> int) -> int list -> int list", "Unsupported higher-order"),
+            ("int -> (int, string) result", "Unsupported multi-argument"),
+            ("int -> (int * string", "Unbalanced parentheses"),
+            ("int) -> (string", "Unbalanced parentheses"),
+            ("int ** bool -> string", "Unsupported type"),
+        ],
+    )
+    def test_invalid_or_unsupported_type(self, signature, message):
+        """Keep the original declaration line when rejecting an invalid type."""
+        with pytest.raises(ParseError, match=message) as error:
+            OCamlParser.parse_string(f"\nval f : {signature}")
+        assert error.value.context.line == 2
 
     def test_pair(self):
         """Test parsing a pair (2-tuple)."""

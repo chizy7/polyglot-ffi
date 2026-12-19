@@ -104,6 +104,13 @@ for func in module.functions:
 - **Type variables**: `'a`, `'b`, etc. (polymorphic types)
 - **Custom types**: User-defined type names
 
+Postfix constructors bind more tightly than `*`. For example, `int * string list`
+pairs an integer with a list of strings. Use `(int * string) list` for a list of
+pairs. Parentheses also preserve nested tuples such as `int * (string * bool)`.
+
+The parser rejects higher-order parameters such as `(int -> int)` and
+multi-argument constructors such as `(int, string) result` with `ParseError`.
+
 ### Function Signatures
 
 ```ocaml
@@ -118,7 +125,7 @@ val get_version : unit -> string
 
 (* Complex types *)
 val find : string -> string option
-val map : ('a -> 'b) -> 'a list -> 'b list
+val pairs : (int * string) list -> int
 
 (* With documentation *)
 (** Encrypt a string using AES-256 *)
