@@ -104,3 +104,16 @@ def test_generate_reports_config_without_source_files(tmp_path, monkeypatch):
     assert "source_file is required" not in result.output
     assert "Parsing source file" not in result.output
     assert not Path("generated").exists()
+
+
+def test_generate_rejects_types_it_cannot_marshal(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("example.mli").write_text("val ok : int -> int\nval id : 'a -> 'a\n", encoding="utf-8")
+    result = runner.invoke(cli, ["generate", "example.mli"])
+
+    assert result.exit_code == 1, result.output
+    assert "Cannot generate bindings for 'id'" in result.output
+    assert "type variable 'a" in result.output
+    assert "Suggestions:" in result.output
+    assert not Path("generated").exists()

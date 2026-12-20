@@ -62,7 +62,7 @@ class TestCtypesGenerator:
         assert "module Functions" in result
         assert "let greet =" in result
         assert 'F.foreign "ml_greet"' in result
-        assert "string @-> returning string" in result
+        assert "((ptr void) @-> returning (ptr void))" in result
 
     def test_multi_parameter_function(self, multi_param_module):
         """Test generating function with multiple parameters."""
@@ -70,7 +70,7 @@ class TestCtypesGenerator:
         result = gen.generate_function_description(multi_param_module)
 
         assert "let add =" in result
-        assert "int @-> int @-> returning int" in result
+        assert "(int64_t @-> int64_t @-> returning int64_t)" in result
 
     def test_option_type_mapping(self):
         """Test option type mapping in ctypes."""
@@ -78,13 +78,12 @@ class TestCtypesGenerator:
 
         gen = CtypesGenerator()
 
-        # String option should just be string (already a pointer)
+        # Every option is a nullable pointer to one slot
         string_option = ir_option(ir_primitive("string"))
-        assert gen._get_ctype(string_option) == "string"
+        assert gen._get_ctype(string_option) == "(ptr void)"
 
-        # Int option should be ptr int
         int_option = ir_option(ir_primitive("int"))
-        assert gen._get_ctype(int_option) == "(ptr int)"
+        assert gen._get_ctype(int_option) == "(ptr void)"
 
     def test_list_type_mapping(self):
         """Test list type mapping in ctypes."""
@@ -95,8 +94,8 @@ class TestCtypesGenerator:
         int_list = ir_list(ir_primitive("int"))
         assert gen._get_ctype(int_list) == "(ptr void)"
 
-    def test_list_parameter_adds_length(self):
-        """Test that list parameters add length parameter."""
+    def test_list_parameter_is_one_pointer(self):
+        """A list is passed as one pointer; the length travels inside it."""
         from polyglot_ffi.ir.types import ir_list, ir_primitive
 
         gen = CtypesGenerator()
@@ -110,8 +109,7 @@ class TestCtypesGenerator:
         module = IRModule(name="test", functions=[func], type_definitions=[])
 
         result = gen.generate_function_description(module)
-        # Should have list pointer and length parameter
-        assert "(ptr void) @-> int @-> returning int" in result
+        assert "((ptr void) @-> returning int64_t)" in result
 
     def test_tuple_type_mapping(self):
         """Test tuple type mapping in ctypes."""
@@ -137,9 +135,10 @@ class TestCtypesGenerator:
 
         gen = CtypesGenerator()
 
-        # Option without params should return (ptr void)
+        # An option without an element type cannot be marshaled
         empty_option = IRType(kind=TypeKind.OPTION, name="option", params=None)
-        assert gen._get_ctype(empty_option) == "(ptr void)"
+        with pytest.raises(ValueError, match="without an element type"):
+            gen._get_ctype(empty_option)
 
     def test_unsupported_type_raises_error(self):
         """Test that unsupported type kinds raise ValueError."""
@@ -169,11 +168,12 @@ class TestCStubGenerator:
 
         assert "#include <caml/mlvalues.h>" in result
         assert "#include <caml/callback.h>" in result
-        assert "const char* ml_greet(const char* name)" in result
+        assert "void* ml_greet(void* name)" in result
         assert "CAMLparam0()" in result
-        assert "caml_copy_string" in result
-        assert "caml_callback" in result
+        assert "caml_alloc_initialized_string" in result
+        assert 'caml_callbackN(*caml_named_value("greet"), 1, ml_args)' in result
         assert "String_val" in result
+        assert "void polyglot_free_string(void* ptr)" in result
 
     def test_generate_header(self, simple_module):
         """Test generating C header."""
@@ -182,17 +182,20 @@ class TestCStubGenerator:
 
         assert "#ifndef EXAMPLE_STUBS_H" in result
         assert "#define EXAMPLE_STUBS_H" in result
-        assert "const char* ml_greet(const char* name);" in result
+        assert "void* ml_greet(void* name);" in result
+        assert "void polyglot_free_string(void* ptr);" in result
+        assert "polyglot_slot" in result
 
     def test_multi_parameter_stubs(self, multi_param_module):
         """Test generating stubs for multi-parameter function."""
         gen = CStubGenerator()
         result = gen.generate_stubs(multi_param_module, "math")
 
-        assert "int ml_add(int x, int y)" in result
-        assert "Val_int(x)" in result
-        assert "Val_int(y)" in result
-        assert "caml_callback2" in result
+        assert "int64_t ml_add(int64_t x, int64_t y)" in result
+        assert "Val_long(x)" in result
+        assert "Val_long(y)" in result
+        assert "Long_val(ml_result)" in result
+        assert 'caml_callbackN(*caml_named_value("add"), 2, ml_args)' in result
 
 
 class TestPythonGenerator:
@@ -208,8 +211,10 @@ class TestPythonGenerator:
         assert "_lib.ml_greet.argtypes" in result
         assert "_lib.ml_greet.restype" in result
         assert "def greet(name: str) -> str:" in result
-        assert "encode('utf-8')" in result
-        assert "decode('utf-8')" in result
+        assert '_to_ptr(("string",), name, keep)' in result
+        assert '_from_ptr(("string",), result)' in result
+        assert "_lib.polyglot_free_string(result)" in result
+        compile(result, "example_py.py", "exec")
 
     def test_multi_parameter_wrapper(self, multi_param_module):
         """Test generating wrapper for multi-parameter function."""
@@ -289,3 +294,118 @@ class TestDuneGenerator:
 
         assert "(lang dune" in result
         assert "test_project" in result or "bindings" in result
+
+
+class TestMarshalChecks:
+    """Types that cannot be marshaled are rejected when bindings are generated."""
+
+    @pytest.mark.parametrize(
+        ("signature", "reason"),
+        [
+            ("val id : 'a -> 'a", "type variable 'a"),
+            ("val first : 'a list -> int", "type variable 'a"),
+            ("val pair : int -> int * 'b option", "type variable 'b"),
+        ],
+    )
+    def test_unsupported_types_name_the_function(self, signature, reason):
+        from polyglot_ffi.generators import marshal
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+        from polyglot_ffi.utils.errors import GenerationError
+
+        module = parse_mli_string(signature)
+        name = module.functions[0].name
+
+        with pytest.raises(GenerationError) as error:
+            marshal.check_module(module)
+        assert f"'{name}'" in error.value.message
+        assert reason in error.value.message
+        for generate in (
+            lambda: CStubGenerator().generate_stubs(module, "m"),
+            lambda: CStubGenerator().generate_header(module, "m"),
+            lambda: PythonGenerator().generate(module, "m"),
+            lambda: CtypesGenerator().generate_function_description(module),
+        ):
+            with pytest.raises(GenerationError):
+                generate()
+
+    @pytest.mark.parametrize(
+        "signature",
+        [
+            "val f : int list option -> int option list",
+            "val f : (string * int) list -> int list list list",
+            "val f : (int * (string * bool)) -> ((bool * string) * int) option",
+            "val f : unit -> (string * float list) option list",
+            "val f : user -> status list",
+        ],
+    )
+    def test_nested_containers_are_supported(self, signature):
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+
+        module = parse_mli_string("type user = { id : int }\ntype status = A | B\n" + signature)
+
+        stubs = CStubGenerator().generate_stubs(module, "m")
+        wrapper = PythonGenerator().generate(module, "m")
+        # Nothing is passed through as an unconverted OCaml value
+        assert "(value)input" not in stubs or "user" in signature
+        assert "caml_callbackN" in stubs
+        assert "def f(" in wrapper
+
+    def test_mangled_names_are_unique_per_structure(self):
+        from polyglot_ffi.generators import marshal
+        from polyglot_ffi.ir.types import ir_list, ir_option, ir_tuple
+
+        types = [
+            ir_list(ir_tuple(INT, STRING)),
+            ir_tuple(ir_list(INT), STRING),
+            ir_tuple(INT, ir_list(STRING)),
+            ir_option(ir_list(INT)),
+            ir_list(ir_option(INT)),
+            ir_tuple(INT, ir_tuple(INT, INT)),
+            ir_tuple(ir_tuple(INT, INT), INT),
+            ir_tuple(INT, INT, INT),
+        ]
+        assert len({marshal.mangle(t) for t in types}) == len(types)
+
+    def test_malformed_types_are_rejected(self):
+        from polyglot_ffi.generators import marshal
+        from polyglot_ffi.ir.types import IRType, TypeKind
+        from polyglot_ffi.utils.errors import GenerationError
+
+        one_tuple = IRType(kind=TypeKind.TUPLE, name="tuple", params=[INT])
+        assert marshal.unsupported_reason(one_tuple) == "a tuple with fewer than two elements"
+
+        function_type = IRType(kind=TypeKind.FUNCTION, name="function")
+        assert "function types" in (marshal.unsupported_reason(function_type) or "")
+        with pytest.raises(GenerationError, match="Cannot marshal type"):
+            marshal.mangle(function_type)
+        with pytest.raises(GenerationError, match="Cannot marshal type"):
+            marshal.descriptor(function_type)
+        with pytest.raises(ValueError, match="Unsupported type for C generation"):
+            CStubGenerator()._get_c_type(function_type)
+        with pytest.raises(ValueError, match="Unsupported type for ctypes"):
+            PythonGenerator()._get_ctypes(function_type)
+
+    def test_units_and_handles_inside_containers(self):
+        """Unit and named types are converted inline when nested in a container."""
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+
+        module = parse_mli_string(
+            "type user = { id : int }\n"
+            "val f : unit list -> unit list\n"
+            "val g : user list -> user option\n"
+            "val h : bool list -> float list\n"
+            "val k : float list -> int\n"
+        )
+
+        stubs = CStubGenerator().generate_stubs(module, "m")
+        assert "item = Val_unit;" in stubs
+        assert "item = Val_bool(list->items[i].i != 0);" in stubs
+        assert "item = caml_copy_double(list->items[i].d);" in stubs
+        assert "(polyglot_slot){.d = Double_val(Field(cell, 0))}" in stubs
+        assert "(polyglot_slot){.i = 0}" in stubs
+        assert "item = (value)list->items[i].p;" in stubs
+        assert "*box = (polyglot_slot){.p = (void*)Field(v, 0)};" in stubs
+
+        wrapper = PythonGenerator().generate(module, "m")
+        assert '_to_ptr(("list", ("handle",)), input, keep)' in wrapper
+        assert '_from_ptr(("option", ("handle",)), result)' in wrapper

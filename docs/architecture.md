@@ -157,7 +157,8 @@ Generates C wrapper code:
 - **OCaml runtime initialization** (`ml_init()` function with guard)
 - Proper CAMLparam/CAMLlocal/CAMLreturn macros
 - Type conversions (OCaml ↔ C)
-- Memory management (strdup for strings)
+- Recursive conversion of options, lists and tuples (see [Type Mapping](type-mapping.md))
+- Memory management: results are `malloc`'d and released with `polyglot_free_<type>`
 - Multi-parameter callback support
 
 #### C. Python Generator (`python_gen.py`)
@@ -254,9 +255,9 @@ generated/
 ### C Side
 - `CAMLparam0()` - Declare no parameters
 - `CAMLlocal2(ml_x, ml_y)` - Declare local GC roots
-- `caml_copy_string()` - Copy C string to OCaml
+- `caml_alloc_initialized_string()` - Copy a length-prefixed C string to OCaml
 - `String_val()` - Get C string from OCaml
-- `strdup()` - Duplicate string for C ownership
+- `memcpy()` with `caml_string_length()` - Copy an OCaml string for C ownership
 - `CAMLreturnT(type, value)` - Return with GC awareness
 
 ### Python Side

@@ -157,15 +157,22 @@ _lib_path = Path(__file__).parent / "libcrypto.so"
 _lib = ctypes.CDLL(str(_lib_path))
 
 # Configure function signatures
-_lib.ml_encrypt.argtypes = [ctypes.c_char_p]
-_lib.ml_encrypt.restype = ctypes.c_char_p
+_lib.polyglot_free_string.argtypes = [ctypes.c_void_p]
+_lib.polyglot_free_string.restype = None
+_lib.ml_encrypt.argtypes = [ctypes.c_void_p]
+_lib.ml_encrypt.restype = ctypes.c_void_p
 
 def encrypt(input: str) -> str:
     """Encrypt a string."""
-    result = _lib.ml_encrypt(input.encode('utf-8'))
-    if result is None:
-        raise RuntimeError("encrypt returned NULL")
-    return result.decode('utf-8')
+    try:
+        keep: list = []
+        result = _lib.ml_encrypt(_to_ptr(("string",), input, keep))
+        try:
+            return _from_ptr(("string",), result)
+        finally:
+            _lib.polyglot_free_string(result)
+    except Exception as e:
+        raise CryptoError(f"encrypt failed: {e}") from e
 ```
 
 ## Dune Generator
