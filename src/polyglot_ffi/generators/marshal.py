@@ -11,15 +11,21 @@ so any nesting of option, list and tuple is handled by the same code:
 - ``'a option`` -> ``p`` is NULL for ``None``, else points to one slot.
 - ``'a list``  -> ``p`` points to ``{ int64_t len; ml_slot items[len]; }``.
 - tuple        -> ``p`` points to an array with one slot per element.
-- named types -> ``p`` is an opaque handle to the OCaml value.
+- named types -> ``p`` is a handle: a pointer to a box, registered as a GC
+  root, that holds the OCaml value.
 
 At the top level of a function, ``int``, ``float`` and ``bool`` are passed as
 native C values and everything else as the pointer a slot would hold.
 
 Values passed in are owned by the caller. Values returned are allocated with
 ``malloc`` and released with the ``polyglot_free_<type>`` function generated
-for the return type.
+for the return type. Handles are the exception: each one is released on its
+own with ``polyglot_release_handle``, so freeing a result leaves the handles
+inside it alive.
 """
+
+import builtins
+import keyword
 
 from polyglot_ffi.ir.types import IRFunction, IRModule, IRType, TypeKind
 from polyglot_ffi.utils.errors import GenerationError
@@ -115,6 +121,40 @@ def mangle(ir_type: IRType) -> str:
     raise GenerationError(f"Cannot marshal type: {ir_type}")
 
 
+# Names a handle class must not take: it would replace something the generated
+# module, or code that uses it, relies on.
+_RESERVED_CLASS_NAMES = frozenset(dir(builtins)) | {"Optional", "List", "Tuple", "Any", "Path"}
+
+
+def handle_class(ir_type: IRType) -> str:
+    """
+    Name of the Python class that wraps handles of a named type.
+
+    The type name is capitalized ("user" -> "User"). A trailing underscore is
+    added when that would be a Python keyword or hide a name the generated
+    module uses ("none" -> "None_", "optional" -> "Optional_"), and a name
+    that does not start with a letter is prefixed ("_state" -> "T_state") so
+    that it cannot clash with the module's private names.
+    """
+    name = ir_type.name.capitalize()
+    if not name[:1].isalpha():
+        name = "T" + name
+    if keyword.iskeyword(name) or name in _RESERVED_CLASS_NAMES:
+        name += "_"
+    return name
+
+
+def handle_types(module: IRModule) -> list[IRType]:
+    """Distinct named types used in a module's signatures, in order of first use."""
+    seen: dict[str, IRType] = {}
+    for func in module.functions:
+        for ir_type in [p.type for p in func.params] + [func.return_type]:
+            for component in walk(ir_type):
+                if is_handle(component):
+                    seen.setdefault(component.name, component)
+    return list(seen.values())
+
+
 def needs_free(ir_type: IRType) -> bool:
     """True if a returned value of this type owns malloc'd memory."""
     return not is_scalar(ir_type) and not is_handle(ir_type)
@@ -125,7 +165,7 @@ def descriptor(ir_type: IRType) -> str:
     if ir_type.kind == TypeKind.PRIMITIVE:
         return f'("{ir_type.name}",)'
     if is_handle(ir_type):
-        return '("handle",)'
+        return f'("handle", {handle_class(ir_type)})'
     if ir_type.kind == TypeKind.OPTION:
         return f'("option", {descriptor(ir_type.params[0])})'
     if ir_type.kind == TypeKind.LIST:

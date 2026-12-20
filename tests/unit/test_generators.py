@@ -171,7 +171,8 @@ class TestCStubGenerator:
         assert "void* ml_greet(void* name)" in result
         assert "CAMLparam0()" in result
         assert "caml_alloc_initialized_string" in result
-        assert 'caml_callbackN(*caml_named_value("greet"), 1, ml_args)' in result
+        assert 'closure = caml_named_value("greet");' in result
+        assert "ml_result = caml_callbackN_exn(*closure, 1, ml_args);" in result
         assert "String_val" in result
         assert "void polyglot_free_string(void* ptr)" in result
 
@@ -195,7 +196,7 @@ class TestCStubGenerator:
         assert "Val_long(x)" in result
         assert "Val_long(y)" in result
         assert "Long_val(ml_result)" in result
-        assert 'caml_callbackN(*caml_named_value("add"), 2, ml_args)' in result
+        assert "ml_result = caml_callbackN_exn(*closure, 2, ml_args);" in result
 
 
 class TestPythonGenerator:
@@ -346,8 +347,8 @@ class TestMarshalChecks:
         stubs = CStubGenerator().generate_stubs(module, "m")
         wrapper = PythonGenerator().generate(module, "m")
         # Nothing is passed through as an unconverted OCaml value
-        assert "(value)input" not in stubs or "user" in signature
-        assert "caml_callbackN" in stubs
+        assert "(value)input" not in stubs
+        assert "caml_callbackN_exn" in stubs
         assert "def f(" in wrapper
 
     def test_mangled_names_are_unique_per_structure(self):
@@ -403,9 +404,9 @@ class TestMarshalChecks:
         assert "item = caml_copy_double(list->items[i].d);" in stubs
         assert "(polyglot_slot){.d = Double_val(Field(cell, 0))}" in stubs
         assert "(polyglot_slot){.i = 0}" in stubs
-        assert "item = (value)list->items[i].p;" in stubs
-        assert "*box = (polyglot_slot){.p = (void*)Field(v, 0)};" in stubs
+        assert "item = *(value*)list->items[i].p;" in stubs
+        assert "*box = (polyglot_slot){.p = pg_handle_new(Field(v, 0))};" in stubs
 
         wrapper = PythonGenerator().generate(module, "m")
-        assert '_to_ptr(("list", ("handle",)), input, keep)' in wrapper
-        assert '_from_ptr(("option", ("handle",)), result)' in wrapper
+        assert '_to_ptr(("list", ("handle", User)), input, keep)' in wrapper
+        assert '_from_result(("option", ("handle", User)), result)' in wrapper

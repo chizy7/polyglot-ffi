@@ -13,7 +13,7 @@ Complete guide to type mappings across languages in Polyglot FFI.
 | **List Types** | Supported | `'a list` → `List[T]`, as parameters and results |
 | **Tuple Types** | Supported | `'a * 'b` → `Tuple[T1, T2]`, as parameters and results |
 | **Nested containers** | Supported | Any nesting of option, list and tuple, to any depth |
-| **Record and Variant Types** | Opaque handles | Passed through as a handle; fields are not converted |
+| **Record and Variant Types** | Opaque handles | Returned as a typed Python handle object that keeps the OCaml value alive; fields are not converted |
 | **Type Variables** | Not supported | Rejected at generation time |
 | **Function Types** | Not supported | Rejected by the parser |
 
@@ -53,7 +53,7 @@ A slot holds one value:
 | `'a option` | `p` | `NULL` for `None`, else a pointer to one slot holding the value |
 | `'a list` | `p` | `polyglot_list*` |
 | `'a * 'b * ...` | `p` | An array with one slot per element |
-| record, variant, other named type | `p` | Opaque handle to the OCaml value |
+| record, variant, other named type | `p` | Handle: pointer to a GC-rooted box holding the OCaml value |
 
 At the top level of a function, `int`, `float` and `bool` are passed as native C
 values and everything else as the pointer a slot would hold:
@@ -75,6 +75,33 @@ void* ml_lookup(void* input);
 ```c
 void polyglot_free_opt_list_tup2_int_string(void* ptr);
 ```
+
+- **Handles** are the exception. Each one is a GC root holding one OCaml value
+  and is released on its own with `polyglot_release_handle`, so freeing a
+  result that contains handles leaves them valid. The Python wrapper ties this
+  to the lifetime of the handle object.
+
+### Errors
+
+A stub never lets an OCaml exception escape, because that would end the whole
+process. If the OCaml function raises, or was never registered with
+`Callback.register`, the stub returns a zero value and stores a message for the
+calling thread:
+
+```c
+char* polyglot_take_error(void);         /* NULL if the last call succeeded */
+void polyglot_free_error(char* message);
+```
+
+The Python wrapper checks this after every call and raises the module's error
+class, for example `ShapesError: fail failed: Failure("boom")`.
+
+### Threads
+
+The stubs can be called from any thread. Each call registers the calling thread
+with the OCaml runtime if needed and holds the runtime lock while it runs, so
+calls from several Python threads are safe and run one at a time. OCaml code is
+not run in parallel.
 
 ### Conversions
 
@@ -195,8 +222,8 @@ val get_name : user -> string
 |----------|------|----------------|
 | OCaml | `type t = { ... }` | Record with fields |
 | IR | `RECORD` | `IRTypeDefinition(kind=RECORD, fields={...})` |
-| C | `void*` | Opaque handle to the OCaml value |
-| Python | `class User` | Python class |
+| C | `void*` | Handle that keeps the OCaml value alive |
+| Python | `class User` | Generated handle class (no fields) |
 | Rust | `struct User` | Rust struct |
 
 **Example:**
@@ -205,8 +232,20 @@ val get_name : user -> string
 def create_user(name: str, age: int, email: str) -> User:
     pass
 
-user = create_user("John", 25, "john@example.com")
+user = create_user("John", 25, "john@example.com")   # <User handle 0x...>
+get_name(user)                                        # "John"
 ```
+
+A handle is an opaque reference: Python cannot read the fields, only pass the
+value back to OCaml functions that take a `user`. The OCaml value stays alive
+for as long as the Python object does, and is released when the object is
+garbage collected or when `user.close()` is called. Passing a handle of the
+wrong type, or a closed one, raises the module's error.
+
+The class is named after the type, capitalized (`user` becomes `User`). A
+trailing underscore is added if that name is a Python keyword or would hide a
+name the module uses, so a type called `none` becomes `None_` and `optional`
+becomes `Optional_`.
 
 ### Variant Types
 
@@ -225,15 +264,16 @@ val check : user -> status
 |----------|------|----------------|
 | OCaml | `type t = A \| B of 'a` | Sum type with constructors |
 | IR | `VARIANT` | `IRTypeDefinition(kind=VARIANT, variants={...})` |
-| C | `void*` | Opaque handle to the OCaml value |
-| Python | `class Result` | Python class (enum-like) |
+| C | `void*` | Handle that keeps the OCaml value alive |
+| Python | `class Result` | Generated handle class (constructors are not exposed) |
 | Rust | `enum Result` | Rust enum |
 
 **Example:**
 ```python
 # Python
-result = process("input")  # Returns Result
-# Handle different variants in application logic
+result = process("input")  # Returns a Result handle
+# Inspect it with OCaml functions you expose, for example
+#   val is_ok : result -> bool
 ```
 
 ### Type Variables (Polymorphic Types)
