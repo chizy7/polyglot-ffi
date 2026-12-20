@@ -1,0 +1,130 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_fe2d14ef670d22 13,23-31,37-38,43-44
+  s_1b84d8749be223::t_3917ee488d6e28 20,32-34,36
+  s_1b84d8749be223::t_71cdcd638ca203 35
+  s_1b84d8749be223::t_4b92222a7e3841 39,45,51,57
+  s_1b84d8749be223::t_98ad735ddbdf0a 40,46,52,58
+docs/faq.md
+  s_1b84d8749be223::t_ec8c81f4ea76b3 160-162
+  s_1b84d8749be223::t_3917ee488d6e28 168-169,171-175,178-184
+docs/type-mapping.md
+  s_1b84d8749be223::t_7a95dc1f51ee9a 11-15,17-38,41-43,46,48-55,58-59,62-63,66,68-73,76,106,109-119,122-124,133,136-146,149-151,159,168-169,186,194-195,221,285-288,313-314,325-329
+  s_1b84d8749be223::t_3917ee488d6e28 16,56,79-105,225-226,235-236,239-244,267-268,274-276
+  s_1b84d8749be223::t_71cdcd638ca203 245-249
+src/polyglot_ffi/generators/c_stubs_gen.py
+  s_1b84d8749be223::t_676eba963bc2f8 4-6,9-10,13-14,124,126-127,135,137,142,153,159-170,173-190,199,207,209-228,248-286,297,299-301,313-314,316-321,333-334,350-365,367-380,382-383,385-451,453-502,504-605
+  s_1b84d8749be223::t_f4b8e747531168 15,19-87,89-101,103-117,119,150-152,156-157,171-172,232-244,287-290,296,298,302-312,323-332,336-338,340-349,366,384
+  s_1b84d8749be223::t_8e63df4ea4e2a7 16,118
+  s_1b84d8749be223::t_cba3987451522e 17-18,88,102
+  s_1b84d8749be223::t_90a69603e62d30 291-294,339
+src/polyglot_ffi/generators/dune_gen.py
+  s_1b84d8749be223::t_f4b8e747531168 87,89
+src/polyglot_ffi/generators/marshal.py
+  s_1b84d8749be223::t_1d6fa9c5694a82 1-13,16-22,25-26,30-74,76-78,80-98,100-123,156-167,169-195
+  s_1b84d8749be223::t_cba3987451522e 14-15,23-24,129,145-155,168
+  s_1b84d8749be223::t_90a69603e62d30 27-29,124-128,130-144
+  s_1b84d8749be223::t_908a0ee851090b 75,79,99
+src/polyglot_ffi/generators/python_gen.py
+  s_1b84d8749be223::t_119341cbc8c685 12,16-22,29-39,42-46,132,134-137,140-141,143-152,161,164,166-171,176-177,182-188,190-199,201-202,209-210,215-217,219-226,228,233-234,272-275,278-279,281-291,293,299,302,304-309,314-315,320,322-327,329-338,341,352,355-357,366-384,389-390,393-397,404-406,409,419,422-424,426-431,436-437,439,441-442,446,451,458-459,461-469,471,473-475,485,519,521-525,527-529
+  s_1b84d8749be223::t_2a4830be9185c4 23-28,40-41,138-139,142,162-163,165,172-175,178-181,229,276-277,280,300-301,303,310-313,316-319,385,470,472
+  s_1b84d8749be223::t_cba3987451522e 47-55,59-66,68-75,78-79,102,111-117,119-120,122-124,153-155,342-349,358-365,425,432,434-435,460
+  s_1b84d8749be223::t_90a69603e62d30 56-58,67,76-77,80-101,103-110,118,121,125-131,133,156-160,189,200,203-208,211-214,218,227,230-232,235-271,321,417-418,420-421,438,440,447-449,453-456
+  s_1b84d8749be223::t_ab2390b9250925 513
+  s_1b84d8749be223::t_ef66aa5025cc71 526
+tests/integration/test_runtime_marshaling.py
+  s_1b84d8749be223::t_c2edd415b4349d 1-19,39-78,103-110,112-130,132-141,156-187,189-239,241-265,281-294,307-333,335-390,518-534,544-547
+  s_1b84d8749be223::t_d5c97c0a66d1ed 20-30,33-38,79-91,96-102,142-149,152-155,266-271,279-280,295-303,305-306,391-482,535,540-543
+  s_1b84d8749be223::t_ab2390b9250925 31-32,92-94,150-151,272-276,304,483-517,536-539
+  s_1b84d8749be223::t_ba43804c7b72fd 95
+  s_1b84d8749be223::t_10bf6afa5c5e5a 111,131,188,240,334
+  s_1b84d8749be223::t_b3967113f38299 277-278
+  s_1b84d8749be223::t_fa18f0e06f5161 548-556
+tests/unit/test_generators.py
+  s_1b84d8749be223::t_908a0ee851090b 65,73,81,83,86,97-98,112,138,140-141,171,173,177-178,186-189,195-199,215-219
+  s_1b84d8749be223::t_9e96f4c5ebdd58 174-175,351,408
+  s_1b84d8749be223::t_972ddbcd36ee67 298-350,352-369
+  s_1b84d8749be223::t_10bf6afa5c5e5a 370-397,400-403,407,409-411
+  s_1b84d8749be223::t_4209451748ea08 398,404,406
+  s_1b84d8749be223::t_adf832e358b92e 399,405
+  s_1b84d8749be223::t_71cdcd638ca203 412
+tests/unit/test_memory_management.py
+  s_1b84d8749be223::t_ef66aa5025cc71 2,4-6,13-14,17-18,22,26,28-30,47,53,78-80,83-85,88-97,100-101,103-104,106,108,110-111,113-114,116,125-126,139,141,144-145,147-165,167-180,182-183,188-192,194-198,200-202,206-216,218-233,235-247,249,251-252,254-262,264-266,270-275,277-281,283-287,289-294
+  s_1b84d8749be223::t_ab2390b9250925 9,11,37-46,48-52,54-77,119,303,323-324,340-352,382,385-422,424-429,431-433,435-437,440-441,443,445-454,456-460,464-543
+  s_1b84d8749be223::t_9e96f4c5ebdd58 10,12,33-35,120-121,123-124,128-138,140,142-143,184,204,295-302,305-322,325-339,353-378,380-381,383-384,423,430,434,438-439,442,444,455,461,463
+  s_1b84d8749be223::t_b7de3cda30ab61 304,462
+  s_1b84d8749be223::t_71cdcd638ca203 379
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "f8e2589aac3c969f1c5ba0e72d733190b36e7e01",
+  "prompts": {},
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:c6149e2c1922601dcf269e55aa89687b3ca141e6da034f2e125027bd1b14cd38",
+      "stats": {
+        "total_additions": 421,
+        "total_deletions": 63,
+        "accepted_lines": 419,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/type-mapping.md": {
+            "total_additions": 5,
+            "total_deletions": 0,
+            "accepted_lines": 5,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/c_stubs_gen.py": {
+            "total_additions": 5,
+            "total_deletions": 4,
+            "accepted_lines": 5,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/marshal.py": {
+            "total_additions": 23,
+            "total_deletions": 2,
+            "accepted_lines": 23,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/python_gen.py": {
+            "total_additions": 121,
+            "total_deletions": 23,
+            "accepted_lines": 120,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_runtime_marshaling.py": {
+            "total_additions": 54,
+            "total_deletions": 1,
+            "accepted_lines": 53,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_generators.py": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_memory_management.py": {
+            "total_additions": 211,
+            "total_deletions": 31,
+            "accepted_lines": 211,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"f8e2589aac3c969f1c5ba0e72d733190b36e7e01","tree":"21b0229660b9f70136dac55c5e1f74f78f2c59d9","files":{"CHANGELOG.md":"6da98ad2294d71ff49a8506619c08e883b92bc5d","docs/faq.md":"02e141c993e3a7ebd8a5e8390b1401e80599c75a","docs/type-mapping.md":"f71f3d324518fc2c32134ae610dd749dd834ab28","src/polyglot_ffi/generators/c_stubs_gen.py":"12388c6cd31303ff8adffa9e29b524a76665d59d","src/polyglot_ffi/generators/dune_gen.py":"b5635a4121e4f9e03da0a5193dbfcdcf52c12d46","src/polyglot_ffi/generators/marshal.py":"85b71c9b0cc143c95409d3324aec87606a76126f","src/polyglot_ffi/generators/python_gen.py":"c2347945706ed2f904a80c7356906cd9f381c488","tests/integration/test_runtime_marshaling.py":"a8c8cbd51478f6b3bf7e7a67e099c5c2ed3bc5e0","tests/unit/test_generators.py":"7a88265c54fe639f20e68b0ea9af666ad357c9e5","tests/unit/test_memory_management.py":"2439da479fc65208176b6cacd46091716168a0bd"},"digest":"9e3c7b8d2bb87882ae73d8aa9ca8c7bd72526f8bb3213728cfce0b248200a55b"}
+}
