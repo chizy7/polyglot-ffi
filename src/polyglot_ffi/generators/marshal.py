@@ -146,16 +146,6 @@ def walk(ir_type: IRType) -> list[IRType]:
     return result
 
 
-def module_types(module: IRModule) -> list[IRType]:
-    """All distinct types used by a module's functions, dependencies first."""
-    seen: dict[str, IRType] = {}
-    for func in module.functions:
-        for ir_type in [p.type for p in func.params] + [func.return_type]:
-            for component in walk(ir_type):
-                seen.setdefault(mangle(component), component)
-    return list(seen.values())
-
-
 def return_types_to_free(module: IRModule) -> list[IRType]:
     """Distinct return types that need an exported free function."""
     seen: dict[str, IRType] = {}

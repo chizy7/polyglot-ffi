@@ -365,3 +365,47 @@ class TestMarshalChecks:
             ir_tuple(INT, INT, INT),
         ]
         assert len({marshal.mangle(t) for t in types}) == len(types)
+
+    def test_malformed_types_are_rejected(self):
+        from polyglot_ffi.generators import marshal
+        from polyglot_ffi.ir.types import IRType, TypeKind
+        from polyglot_ffi.utils.errors import GenerationError
+
+        one_tuple = IRType(kind=TypeKind.TUPLE, name="tuple", params=[INT])
+        assert marshal.unsupported_reason(one_tuple) == "a tuple with fewer than two elements"
+
+        function_type = IRType(kind=TypeKind.FUNCTION, name="function")
+        assert "function types" in (marshal.unsupported_reason(function_type) or "")
+        with pytest.raises(GenerationError, match="Cannot marshal type"):
+            marshal.mangle(function_type)
+        with pytest.raises(GenerationError, match="Cannot marshal type"):
+            marshal.descriptor(function_type)
+        with pytest.raises(ValueError, match="Unsupported type for C generation"):
+            CStubGenerator()._get_c_type(function_type)
+        with pytest.raises(ValueError, match="Unsupported type for ctypes"):
+            PythonGenerator()._get_ctypes(function_type)
+
+    def test_units_and_handles_inside_containers(self):
+        """Unit and named types are converted inline when nested in a container."""
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+
+        module = parse_mli_string(
+            "type user = { id : int }\n"
+            "val f : unit list -> unit list\n"
+            "val g : user list -> user option\n"
+            "val h : bool list -> float list\n"
+            "val k : float list -> int\n"
+        )
+
+        stubs = CStubGenerator().generate_stubs(module, "m")
+        assert "item = Val_unit;" in stubs
+        assert "item = Val_bool(list->items[i].i != 0);" in stubs
+        assert "item = caml_copy_double(list->items[i].d);" in stubs
+        assert "(polyglot_slot){.d = Double_val(Field(cell, 0))}" in stubs
+        assert "(polyglot_slot){.i = 0}" in stubs
+        assert "item = (value)list->items[i].p;" in stubs
+        assert "*box = (polyglot_slot){.p = (void*)Field(v, 0)};" in stubs
+
+        wrapper = PythonGenerator().generate(module, "m")
+        assert '_to_ptr(("list", ("handle",)), input, keep)' in wrapper
+        assert '_from_ptr(("option", ("handle",)), result)' in wrapper

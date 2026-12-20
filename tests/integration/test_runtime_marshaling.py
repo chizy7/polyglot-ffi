@@ -46,6 +46,7 @@ val deep : int list list list -> int
 val opt_list : int -> int list option
 val list_opt : unit -> int option list
 val tuple_list_in : (string * int) list -> int
+val units : unit list -> unit list
 
 val swap : int * string -> string * int
 val tup3 : int * bool * float -> float * bool * int
@@ -84,6 +85,7 @@ let nested n = List.init n (fun i -> List.init i (fun j -> j))
 let deep l = List.fold_left ( + ) 0 (List.concat (List.concat l))
 let opt_list n = if n < 0 then None else Some (List.init n (fun i -> i))
 let list_opt () = [ Some 1; None; Some 0 ]
+let units l = () :: l
 let tuple_list_in l = List.fold_left (fun acc (s, n) -> acc + String.length s + n) 0 l
 
 let swap (n, s) = (s, n)
@@ -121,6 +123,7 @@ let () =
   Callback.register "opt_list" opt_list;
   Callback.register "list_opt" list_opt;
   Callback.register "tuple_list_in" tuple_list_in;
+  Callback.register "units" units;
   Callback.register "swap" swap;
   Callback.register "tup3" tup3;
   Callback.register "nest_tuple" nest_tuple;
@@ -187,6 +190,7 @@ CASES = [
     ("m.list_opt()", [1, None, 0]),
     ("m.tuple_list_in([('a', 1), ('bc', 2)])", 6),
     ("m.tuple_list_in([])", 0),
+    ("m.units([None, None])", [None, None, None]),
     # Tuples, including zero, false and negative elements
     ("m.swap((1, 'a'))", ("a", 1)),
     ("m.swap((0, ''))", ("", 0)),
