@@ -1,0 +1,66 @@
+tests/integration/test_runtime_marshaling.py
+  s_1b84d8749be223::t_10bf6afa5c5e5a 49,88,126,193
+tests/unit/test_generators.py
+  s_1b84d8749be223::t_10bf6afa5c5e5a 368-395,398-401,405-411
+  s_1b84d8749be223::t_4209451748ea08 396,402,404
+  s_1b84d8749be223::t_adf832e358b92e 397,403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "3fac743a001ae59833a5565abbeecfa4a3b42add",
+  "branch": "fix/recursive-marshaling",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:f758ce79a0733c3da1082521353b10a88c728d87d148392703c5208604f04617",
+      "total_additions": 48,
+      "total_deletions": 10,
+      "accepted_lines": 48,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:f758ce79a0733c3da1082521353b10a88c728d87d148392703c5208604f04617",
+      "stats": {
+        "total_additions": 48,
+        "total_deletions": 10,
+        "accepted_lines": 48,
+        "overriden_lines": 0,
+        "files": {
+          "src/polyglot_ffi/generators/marshal.py": {
+            "total_additions": 0,
+            "total_deletions": 10,
+            "accepted_lines": 0,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_runtime_marshaling.py": {
+            "total_additions": 4,
+            "total_deletions": 0,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_generators.py": {
+            "total_additions": 44,
+            "total_deletions": 0,
+            "accepted_lines": 44,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"3fac743a001ae59833a5565abbeecfa4a3b42add","tree":"658cd7e781cd925c568507e701bce1ffa4533c46","files":{"tests/integration/test_runtime_marshaling.py":"21b0ab331f9fb2574e1a3f682d9559975c0ea95a","tests/unit/test_generators.py":"b76c8114fa573c8c3772f575ab39f1412ad1a388"},"digest":"79a2354e7cee6d4d8f6d17b1b883aedf6c8f2ebd47b929e269316d2b0b056445"}
+}
