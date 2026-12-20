@@ -5,16 +5,17 @@ Every OCaml value crosses the C boundary in one layout, defined recursively,
 so any nesting of option, list and tuple is handled by the same code:
 
 - A *slot* is 8 bytes: ``union { int64_t i; double d; void* p; }``.
-- ``int``, ``bool`` and ``unit`` use ``i``; ``float`` uses ``d``; everything
-  else uses ``p``.
-- ``string``  -> ``p`` points to ``{ int64_t len; char data[len + 1]; }``.
+- ``int``, ``int32``, ``int64``, ``nativeint``, ``char``, ``bool`` and ``unit``
+  use ``i``; ``float`` uses ``d``; everything else uses ``p``.
+- ``string`` and ``bytes`` -> ``p`` points to
+  ``{ int64_t len; char data[len + 1]; }``.
 - ``'a option`` -> ``p`` is NULL for ``None``, else points to one slot.
 - ``'a list``  -> ``p`` points to ``{ int64_t len; ml_slot items[len]; }``.
 - tuple        -> ``p`` points to an array with one slot per element.
 - named types -> ``p`` is a handle: a pointer to a box, registered as a GC
   root, that holds the OCaml value.
 
-At the top level of a function, ``int``, ``float`` and ``bool`` are passed as
+At the top level of a function, the types that use ``i`` or ``d`` are passed as
 native C values and everything else as the pointer a slot would hold.
 
 Values passed in are owned by the caller. Values returned are allocated with
@@ -26,16 +27,71 @@ inside it alive.
 
 import builtins
 import keyword
+from dataclasses import dataclass
 
 from polyglot_ffi.ir.types import IRFunction, IRModule, IRType, TypeKind
 from polyglot_ffi.utils.errors import GenerationError
 
-SCALARS = ("int", "float", "bool", "unit")
-PRIMITIVES = SCALARS + ("string",)
+
+@dataclass(frozen=True)
+class Scalar:
+    """How a primitive type that fits in a slot without a pointer is converted."""
+
+    field: str  # the slot member that holds it
+    c_type: str  # its C type at the top level of a function
+    to_ocaml: str  # C expression building the OCaml value from the C value {x}
+    from_ocaml: str  # C expression reading the C value out of the OCaml value {v}
+    ctypes: str  # Python ctypes type at the top level of a function
+    ocaml_ctypes: str  # OCaml Ctypes type at the top level of a function
+
+
+SCALAR_TYPES: dict[str, Scalar] = {
+    "int": Scalar("i", "int64_t", "Val_long({x})", "Long_val({v})", "ctypes.c_int64", "int64_t"),
+    "float": Scalar(
+        "d", "double", "caml_copy_double({x})", "Double_val({v})", "ctypes.c_double", "double"
+    ),
+    "bool": Scalar("i", "int", "Val_bool({x} != 0)", "Bool_val({v})", "ctypes.c_int", "bool"),
+    "unit": Scalar("i", "void", "Val_unit", "0", "None", "void"),
+    # Boxed integers. nativeint is as wide as a pointer; 64-bit platforms are assumed.
+    "int32": Scalar(
+        "i",
+        "int32_t",
+        "caml_copy_int32((int32_t){x})",
+        "Int32_val({v})",
+        "ctypes.c_int32",
+        "int32_t",
+    ),
+    "int64": Scalar(
+        "i", "int64_t", "caml_copy_int64({x})", "Int64_val({v})", "ctypes.c_int64", "int64_t"
+    ),
+    "nativeint": Scalar(
+        "i",
+        "int64_t",
+        "caml_copy_nativeint((intnat){x})",
+        "(int64_t)Nativeint_val({v})",
+        "ctypes.c_int64",
+        "int64_t",
+    ),
+    # A char is one byte, passed as its code (0-255)
+    "char": Scalar("i", "int", "Val_int({x} & 0xFF)", "Int_val({v})", "ctypes.c_int", "int"),
+}
+
+SCALARS = tuple(SCALAR_TYPES)
+# Primitive types passed as a pointer to a length-prefixed buffer
+BUFFERS = ("string", "bytes")
+PRIMITIVES = SCALARS + BUFFERS
 
 # OCaml's int is 63 bits wide on 64-bit platforms.
 OCAML_INT_MIN = -(2**62)
 OCAML_INT_MAX = 2**62 - 1
+
+# Ranges of the integer types, as checked by the generated Python wrapper
+INT_RANGES: dict[str, tuple[int, int]] = {
+    "int": (OCAML_INT_MIN, OCAML_INT_MAX),
+    "int32": (-(2**31), 2**31 - 1),
+    "int64": (-(2**63), 2**63 - 1),
+    "nativeint": (-(2**63), 2**63 - 1),
+}
 
 _HANDLE_KINDS = (TypeKind.CUSTOM, TypeKind.RECORD, TypeKind.VARIANT)
 
@@ -92,8 +148,9 @@ def check_function(func: IRFunction) -> None:
             raise GenerationError(
                 f"Cannot generate bindings for '{func.name}': {where} uses {reason}",
                 suggestions=[
-                    "Supported types: int, float, bool, string, unit, named types, "
-                    "and any nesting of option, list and tuple over them",
+                    "Supported types: int, float, bool, string, bytes, char, unit, int32, "
+                    "int64, nativeint, named types, and any nesting of option, list and "
+                    "tuple over them",
                     "Remove the declaration from the .mli, or wrap the value in a named type",
                 ],
             )
@@ -103,6 +160,15 @@ def check_module(module: IRModule) -> None:
     """Raise GenerationError for the first function that cannot be marshaled."""
     for func in module.functions:
         check_function(func)
+    owners: dict[str, str] = {}
+    for ir_type in handle_types(module):
+        other = owners.setdefault(handle_class(ir_type), ir_type.name)
+        if other != ir_type.name:
+            raise GenerationError(
+                f"Types '{other}' and '{ir_type.name}' would both become the Python class "
+                f"'{handle_class(ir_type)}'",
+                suggestions=["Rename one of the types in the .mli"],
+            )
 
 
 def mangle(ir_type: IRType) -> str:

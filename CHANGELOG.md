@@ -8,8 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- OCaml `bytes` (Python `bytes`), `char` (one-character `str`), `int32`, `int64` and `nativeint` (`int`) are supported as parameters and results, including inside options, lists and tuples (#62, #64)
 
 ### Changed
+- The runtime start function exported by the generated C stubs is now `polyglot_init` (was `ml_init`), so that it cannot clash with an OCaml function called `init`
+- A function whose name is a Python keyword, or a name the generated module uses itself (`sys`, `int`, `str`, ...), gets a trailing underscore in Python: `val lambda` is called as `lambda_` (#63)
+- A type that is neither built in nor declared in the `.mli` is now a parse error (`Unknown type`). Before, it was silently treated as an opaque pointer; declare abstract types explicitly with `type name` (#62)
 - **The C interface between the generated stubs and the generated Python wrapper changed.** Regenerate bindings after upgrading; a wrapper and a library built by different versions do not work together. `int` is `int64_t`; strings, options, lists and tuples are pointers laid out as described in the generated header and in `docs/type-mapping.md`; list parameters no longer take a separate length argument; `ml_free_option`, `ml_free_list_result`, `ml_free_string_list_result` and `ml_free_tuple_list_result` are replaced by one `polyglot_free_<type>` function per return type
 - **Dropped Python 3.10 support** (end of life since October 2026); Python 3.11+ is now required
 - Declared and tested support for Python 3.14 and 3.15 (CI matrix and classifiers)
@@ -35,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Values of named types returned to Python are registered as GC roots, so they stay valid until the Python handle is collected or closed (#53). A handle passed to a call stays valid until the call returns, even if another thread closes it meanwhile
 - Generated bindings can be called from several Python threads; each call registers its thread with the OCaml runtime and holds the runtime lock (#65)
 - Strings are passed with their length, so embedded NUL bytes survive the round trip
+- An OCaml `string` that is not valid UTF-8 no longer raises: the bytes are kept in the Python `str` (`surrogateescape`) and are passed back to OCaml unchanged (#64)
+- Type aliases (`type id = int`) are generated as the type they stand for instead of as an opaque pointer, which crashed when called (#62)
+- Function names that are Python keywords no longer make the generated module a syntax error, and names such as `sys` or `_lib` no longer replace what the module relies on (#63)
+- A module called `value` or `type` no longer defines an exception class that hides the builtin `ValueError` or `TypeError`; the class gets a trailing underscore (#63)
+- A value declared twice in the `.mli` is generated once, using the last declaration, instead of producing C that does not compile (#63)
 - Types that cannot be marshaled (type variables, unknown primitives) stop `generate` with an error naming the function, before any file is written
 - Parse tuple elements before applying OCaml `list` and `option` to the correct group. Report unsupported higher-order types without splitting their inner arrows; balanced parentheses are no longer reported as unbalanced, and very deeply nested types report a parse error (#68).
 - `generate` reports invalid project configuration before starting and shows source parse errors with a single location, including a configuration that lists no source files (#72).

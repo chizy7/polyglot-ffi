@@ -8,13 +8,15 @@ Complete guide to type mappings across languages in Polyglot FFI.
 
 | Type Category | Status | Notes |
 |---------------|--------|-------|
-| **Primitives** | Supported | `string`, `int`, `float`, `bool`, `unit` |
+| **Primitives** | Supported | `string`, `bytes`, `char`, `int`, `int32`, `int64`, `nativeint`, `float`, `bool`, `unit` |
 | **Option Types** | Supported | `'a option` → `Optional[T]`, as parameters and results |
 | **List Types** | Supported | `'a list` → `List[T]`, as parameters and results |
 | **Tuple Types** | Supported | `'a * 'b` → `Tuple[T1, T2]`, as parameters and results |
 | **Nested containers** | Supported | Any nesting of option, list and tuple, to any depth |
-| **Record and Variant Types** | Opaque handles | Returned as a typed Python handle object that keeps the OCaml value alive; fields are not converted |
+| **Type Aliases** | Supported | `type id = int` is generated as the type it stands for |
+| **Record, Variant and Abstract Types** | Opaque handles | Returned as a typed Python handle object that keeps the OCaml value alive; fields are not converted |
 | **Type Variables** | Not supported | Rejected at generation time |
+| **Undeclared Types** | Not supported | A name that is neither built in nor declared in the `.mli` is rejected by the parser |
 | **Function Types** | Not supported | Rejected by the parser |
 
 Option, list and tuple are converted by one recursive scheme, so a shape such as
@@ -26,8 +28,13 @@ function, before any file is written.
 
 | OCaml | IR | C (top level) | Python | Notes |
 |-------|-------|-------|--------|-------|
-| `string` | `STRING` | `void*` (`polyglot_string*`) | `str` | UTF-8; length-prefixed, so NUL bytes are preserved |
+| `string` | `STRING` | `void*` (`polyglot_string*`) | `str` | UTF-8; length-prefixed, so NUL bytes are preserved. See [Strings and Bytes](#strings-and-bytes) |
+| `bytes` | `BYTES` | `void*` (`polyglot_string*`) | `bytes` | Binary data, passed unchanged; `bytearray` is also accepted |
+| `char` | `CHAR` | `int` | `str` | One character with a code from 0 to 255 |
 | `int` | `INT` | `int64_t` | `int` | Full 63-bit OCaml range; larger Python ints raise `OverflowError` |
+| `int32` | `INT32` | `int32_t` | `int` | Out-of-range Python ints raise `OverflowError` |
+| `int64` | `INT64` | `int64_t` | `int` | Out-of-range Python ints raise `OverflowError` |
+| `nativeint` | `NATIVEINT` | `int64_t` | `int` | 64-bit platforms are assumed |
 | `float` | `FLOAT` | `double` | `float` | IEEE 754 |
 | `bool` | `BOOL` | `int` | `bool` | 0=false, 1=true |
 | `unit` | `UNIT` | `void` | `None` | Not part of the C or Python signature |
@@ -47,16 +54,16 @@ A slot holds one value:
 
 | OCaml type | Slot field | Contents |
 |------------|-----------|----------|
-| `int`, `bool`, `unit` | `i` | The value (`unit` is 0) |
+| `int`, `int32`, `int64`, `nativeint`, `char`, `bool`, `unit` | `i` | The value (`unit` is 0, `char` is its code) |
 | `float` | `d` | The value |
-| `string` | `p` | `polyglot_string*` |
+| `string`, `bytes` | `p` | `polyglot_string*` |
 | `'a option` | `p` | `NULL` for `None`, else a pointer to one slot holding the value |
 | `'a list` | `p` | `polyglot_list*` |
 | `'a * 'b * ...` | `p` | An array with one slot per element |
 | record, variant, other named type | `p` | Handle: pointer to a GC-rooted box holding the OCaml value |
 
-At the top level of a function, `int`, `float` and `bool` are passed as native C
-values and everything else as the pointer a slot would hold:
+At the top level of a function, the types that use `i` or `d` are passed as
+native C values and everything else as the pointer a slot would hold:
 
 ```c
 /* val lookup : string -> (int * string) list option */
@@ -122,6 +129,58 @@ memcpy(str->data, String_val(v), len)         /* string, with caml_string_length
 The Python wrapper validates arguments before the call: a value of the wrong
 type, an `int` outside the OCaml range, or a tuple of the wrong length raises
 the module's error class instead of reaching OCaml.
+
+### Strings and Bytes
+
+An OCaml `string` is a sequence of bytes of any content. Python `str` is text.
+
+- **`string`** is converted as UTF-8. Bytes that are not valid UTF-8 are kept:
+  they appear in the Python `str` as lone surrogates (`"\udcff"` for the byte
+  `0xFF`) and are turned back into the same bytes when the string is passed to
+  OCaml. This is the convention Python itself uses for file names
+  (`surrogateescape`). Such a string cannot be printed or encoded as plain
+  UTF-8; recover the bytes with `s.encode("utf-8", "surrogateescape")`.
+- **`bytes`** is passed unchanged in both directions. Declare a function with
+  `bytes` when it handles binary data such as keys, digests or ciphertext:
+
+```ocaml
+val digest : string -> bytes      (* let digest s = Bytes.of_string (Digest.string s) *)
+```
+
+```python
+digest("abc")   # b'\x90\x01P\x98<\xd2O\xb0\xd6\x96?}(\xe1\x7fr'
+```
+
+### Type Aliases
+
+```ocaml
+type id = int
+type ids = id list
+val find : ids -> id option      (* generated as: int list -> int option *)
+```
+
+An alias is replaced by the type it stands for. An alias of a type that cannot
+be converted (`type table = (string, int) Hashtbl.t`, `type t = Foo.t`) and an
+abstract type (`type session`) are passed as opaque handles, like records.
+
+Every type a signature mentions must be built in or declared in the same
+`.mli`; anything else is reported as `Unknown type`.
+
+### Names
+
+Function names are used unchanged, with two exceptions that would otherwise
+break the generated Python module. A trailing underscore is added to:
+
+- Python keywords: `val lambda` is called as `lambda_`, `val pass` as `pass_`.
+- Names the generated module uses itself: `sys`, `ctypes`, `struct`,
+  `threading`, `int`, `float`, `bool`, `str`, `bytes`, and its private
+  (underscore-prefixed) helpers.
+
+Other builtins can be reused freely: a function called `range` or `len` is
+generated as `range` and `len`. The C symbol is always `ml_<name>`, and the
+library's own exported functions all start with `polyglot_`, so the two cannot
+clash. If a value is declared more than once, the last declaration is used, as
+in OCaml.
 
 ## Complex Types 
 
@@ -311,7 +370,12 @@ def process(pairs: List[Tuple[int, str]]) -> Optional[List[str]]: ...
 |------------|---------|--------|-------------|-----------|
 | **Primitives** |
 | `string` | `PRIMITIVE` | `void*` | `str` | `String` |
+| `bytes` | `PRIMITIVE` | `void*` | `bytes` | `Vec<u8>` |
+| `char` | `PRIMITIVE` | `int` | `str` | `u8` |
 | `int` | `PRIMITIVE` | `int64_t` | `int` | `i64` |
+| `int32` | `PRIMITIVE` | `int32_t` | `int` | `i32` |
+| `int64` | `PRIMITIVE` | `int64_t` | `int` | `i64` |
+| `nativeint` | `PRIMITIVE` | `int64_t` | `int` | `isize` |
 | `float` | `PRIMITIVE` | `double` | `float` | `f64` |
 | `bool` | `PRIMITIVE` | `int` | `bool` | `bool` |
 | `unit` | `PRIMITIVE` | `void` | `None` | `()` |

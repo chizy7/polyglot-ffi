@@ -14,6 +14,8 @@ from polyglot_ffi.ir.types import (
     IRFunction,
     IRModule,
     IRParameter,
+    IRType,
+    TypeKind,
 )
 
 
@@ -410,3 +412,168 @@ class TestMarshalChecks:
         wrapper = PythonGenerator().generate(module, "m")
         assert '_to_ptr(("list", ("handle", User)), input, keep)' in wrapper
         assert '_from_result(("option", ("handle", User)), result)' in wrapper
+
+
+class TestBuiltinTypes:
+    """int32, int64, nativeint, char and bytes."""
+
+    def module(self):
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+
+        return parse_mli_string(
+            "val wide : int64 -> int64\n"
+            "val narrow : int32 -> int32\n"
+            "val native : nativeint -> nativeint\n"
+            "val next : char -> char\n"
+            "val rev : bytes -> bytes\n"
+            "val all : (int32 * int64 * nativeint * char * bytes) list -> bytes option\n"
+        )
+
+    def test_c_signatures(self):
+        header = CStubGenerator().generate_header(self.module(), "m")
+
+        assert "int64_t ml_wide(int64_t input);" in header
+        assert "int32_t ml_narrow(int32_t input);" in header
+        assert "int64_t ml_native(int64_t input);" in header
+        assert "int ml_next(int input);" in header
+        assert "void* ml_rev(void* input);" in header
+        assert "void polyglot_free_bytes(void* ptr);" in header
+        assert "void polyglot_free_opt_bytes(void* ptr);" in header
+
+    def test_c_conversions(self):
+        stubs = CStubGenerator().generate_stubs(self.module(), "m")
+
+        # Boxed integers are allocated going in and unboxed coming out
+        assert "ml_args[0] = caml_copy_int64(input);" in stubs
+        assert "int64_t result = Int64_val(ml_result);" in stubs
+        assert "ml_args[0] = caml_copy_int32((int32_t)input);" in stubs
+        assert "int32_t result = Int32_val(ml_result);" in stubs
+        assert "ml_args[0] = caml_copy_nativeint((intnat)input);" in stubs
+        assert "int64_t result = (int64_t)Nativeint_val(ml_result);" in stubs
+        assert "ml_args[0] = Val_int(input & 0xFF);" in stubs
+        assert "int result = Int_val(ml_result);" in stubs
+        # Bytes use the same length-prefixed buffer as strings
+        assert "static value pg_in_bytes(polyglot_slot s) {" in stubs
+        assert "static polyglot_slot pg_out_bytes(value v) {" in stubs
+        # Inside a container each value is allocated into a rooted local first
+        assert "item = caml_copy_int32((int32_t)items[0].i);" in stubs
+        assert "item = caml_copy_int64(items[1].i);" in stubs
+        assert "item = Val_int(items[3].i & 0xFF);" in stubs
+
+    def test_python_wrapper(self):
+        wrapper = PythonGenerator().generate(self.module(), "m")
+
+        assert "def wide(input: int) -> int:" in wrapper
+        assert "def next(input: str) -> str:" in wrapper
+        assert "def rev(input: bytes) -> bytes:" in wrapper
+        assert '_check_int(input, "int64")' in wrapper
+        assert '_check_int(input, "int32")' in wrapper
+        assert '_check_int(input, "nativeint")' in wrapper
+        assert "_char_code(input)" in wrapper
+        assert "return _chr(result)" in wrapper
+        assert "_lib.ml_narrow.argtypes = [ctypes.c_int32]" in wrapper
+        assert "_lib.ml_narrow.restype = ctypes.c_int32" in wrapper
+        assert '_to_ptr(("bytes",), input, keep)' in wrapper
+        assert "List[Tuple[int, int, int, str, bytes]]" in wrapper
+        assert "Optional[bytes]" in wrapper
+
+    def test_ocaml_ctypes_description(self):
+        from polyglot_ffi.generators import CtypesGenerator
+
+        description = CtypesGenerator().generate_function_description(self.module())
+        assert "(int32_t @-> returning int32_t)" in description
+        assert "((ptr void) @-> returning (ptr void))" in description
+
+    def test_strings_keep_bytes_that_are_not_utf8(self):
+        wrapper = PythonGenerator().generate(self.module(), "m")
+
+        assert '.decode("utf-8", "surrogateescape")' in wrapper
+        assert 'value.encode("utf-8", "surrogateescape")' in wrapper
+        assert '.decode("utf-8")' not in wrapper
+
+
+class TestNames:
+    """Names that would break the generated code are changed, predictably."""
+
+    def functions(self, *names):
+        return IRModule(
+            name="m",
+            functions=[
+                IRFunction(name=name, params=[IRParameter("input", INT)], return_type=INT)
+                for name in names
+            ],
+        )
+
+    @pytest.mark.parametrize(
+        "name", ["lambda", "pass", "def", "is", "from", "yield", "async", "nonlocal"]
+    )
+    def test_python_keywords_get_a_trailing_underscore(self, name):
+        wrapper = PythonGenerator().generate(self.functions(name), "m")
+
+        assert f"def {name}_(input: int) -> int:" in wrapper
+        assert f"def {name}(" not in wrapper
+        # The C symbol and the name in error messages are the OCaml ones
+        assert f"result = _lib.ml_{name}(_check_int(input))" in wrapper
+        assert f'"{name} failed: ' in wrapper
+        compile(wrapper, "m_py.py", "exec")
+
+    @pytest.mark.parametrize(
+        "name", ["sys", "ctypes", "threading", "int", "str", "bytes", "_lib", "_to_ptr", "_len"]
+    )
+    def test_names_the_module_uses_get_a_trailing_underscore(self, name):
+        wrapper = PythonGenerator().generate(self.functions(name), "m")
+
+        assert f"def {name}_(input: int) -> int:" in wrapper
+        assert f"def {name}(input: int)" not in wrapper
+
+    @pytest.mark.parametrize("name", ["range", "len", "list", "print", "match", "type", "_mine"])
+    def test_other_names_are_kept(self, name):
+        """Builtins may be reused: the runtime reaches them through private aliases."""
+        wrapper = PythonGenerator().generate(self.functions(name), "m")
+
+        assert f"def {name}(input: int) -> int:" in wrapper
+
+    def test_renamed_function_does_not_take_another_functions_name(self):
+        names = PythonGenerator.python_names(self.functions("lambda", "lambda_", "lambda__"))
+
+        assert names == {"lambda": "lambda___", "lambda_": "lambda_", "lambda__": "lambda__"}
+
+    def test_runtime_init_cannot_clash_with_a_function_called_init(self):
+        module = self.functions("init", "free_error", "take_error")
+        stubs = CStubGenerator().generate_stubs(module, "m")
+        header = CStubGenerator().generate_header(module, "m")
+
+        assert "void polyglot_init(void);" in header
+        assert "int64_t ml_init(int64_t input);" in header
+        assert stubs.count("ml_init(") == 1
+        assert "_lib.polyglot_init()" in PythonGenerator().generate(module, "m")
+
+    @pytest.mark.parametrize(
+        ("module_name", "expected"),
+        [
+            ("shapes", "ShapesError"),
+            ("value", "ValueError_"),
+            ("type", "TypeError_"),
+            ("os", "OsError"),
+            ("my-lib", "My_libError"),
+        ],
+    )
+    def test_error_class_does_not_hide_a_builtin_exception(self, module_name, expected):
+        assert PythonGenerator.error_class_name(module_name) == expected
+
+        wrapper = PythonGenerator().generate(self.functions("f"), module_name)
+        assert f"class {expected}(Exception):" in wrapper
+        assert f"raise {expected}(" in wrapper
+
+    def test_types_that_would_share_a_class_name_are_rejected(self):
+        from polyglot_ffi.utils.errors import GenerationError
+
+        functions = [
+            IRFunction(
+                name="f",
+                params=[IRParameter("input", IRType(kind=TypeKind.CUSTOM, name="_x"))],
+                return_type=IRType(kind=TypeKind.CUSTOM, name="t_x"),
+            )
+        ]
+        with pytest.raises(GenerationError, match="would both become the Python class 'T_x'"):
+            PythonGenerator().generate(IRModule(name="m", functions=functions), "m")

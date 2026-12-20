@@ -9,6 +9,10 @@ Generates Python wrapper code with support for:
 - Custom types (records, variants)
 """
 
+import builtins
+import keyword
+import re
+
 from polyglot_ffi.generators import marshal
 from polyglot_ffi.ir.types import IRFunction, IRModule, IRParameter, IRType, TypeKind
 from polyglot_ffi.utils.naming import sanitize_module_name
@@ -24,6 +28,7 @@ RUNTIME = f'''
 # "range", "len" or "list" cannot shadow them.
 _isinstance, _len, _list, _tuple, _range = isinstance, len, list, tuple, range
 _enumerate, _float, _type, _bool, _int, _str = enumerate, float, type, bool, int, str
+_bytes, _bytearray, _chr, _ord = bytes, bytearray, chr, ord
 
 
 class _Slot(ctypes.Union):
@@ -31,17 +36,28 @@ class _Slot(ctypes.Union):
 
 
 _SLOT_SIZE = ctypes.sizeof(_Slot)
-_INT_MIN = {marshal.OCAML_INT_MIN}
-_INT_MAX = {marshal.OCAML_INT_MAX}
+# Smallest and largest value of each OCaml integer type. int is 63 bits wide.
+_INT_RANGES = {marshal.INT_RANGES!r}
 
 
-def _check_int(value):
-    """Reject values that are not ints or do not fit in OCaml's 63-bit int."""
+def _check_int(value, kind="int"):
+    """Reject values that are not ints or do not fit in the OCaml integer type."""
     if _isinstance(value, _bool) or not _isinstance(value, _int):
         raise TypeError(f"expected int, got {{_type(value).__name__}}")
-    if not _INT_MIN <= value <= _INT_MAX:
-        raise OverflowError(f"{{value}} does not fit in an OCaml int (63 bits)")
+    low, high = _INT_RANGES[kind]
+    if not low <= value <= high:
+        bits = " (63 bits)" if kind == "int" else ""
+        raise OverflowError(f"{{value}} does not fit in an OCaml {{kind}}{{bits}}")
     return value
+
+
+def _char_code(value):
+    """The code of a one-character string, for an OCaml char (one byte)."""
+    if not _isinstance(value, _str):
+        raise TypeError(f"expected a one-character str, got {{_type(value).__name__}}")
+    if _len(value) != 1 or _ord(value) > 255:
+        raise ValueError(f"expected one character in the range 0-255, got {{value!r}}")
+    return _ord(value)
 
 
 def _check_error():
@@ -132,8 +148,10 @@ def _unpin(keep):
 def _to_slot(desc, value, slot, keep):
     """Store a Python value in a slot. Buffers and handles it uses are added to keep."""
     kind = desc[0]
-    if kind == "int":
-        slot.i = _check_int(value)
+    if kind in _INT_RANGES:
+        slot.i = _check_int(value, kind)
+    elif kind == "char":
+        slot.i = _char_code(value)
     elif kind == "bool":
         if not _isinstance(value, _bool):
             raise TypeError(f"expected bool, got {{_type(value).__name__}}")
@@ -161,7 +179,13 @@ def _to_ptr(desc, value, keep):
     if kind == "string":
         if not _isinstance(value, _str):
             raise TypeError(f"expected str, got {{_type(value).__name__}}")
-        data = value.encode("utf-8")
+        # Bytes that were not valid UTF-8 when read from OCaml go back unchanged
+        data = value.encode("utf-8", "surrogateescape")
+        buf = ctypes.create_string_buffer(struct.pack("=q", _len(data)) + data, _len(data) + 9)
+    elif kind == "bytes":
+        if not _isinstance(value, (_bytes, _bytearray)):
+            raise TypeError(f"expected bytes, got {{_type(value).__name__}}")
+        data = _bytes(value)
         buf = ctypes.create_string_buffer(struct.pack("=q", _len(data)) + data, _len(data) + 9)
     elif kind == "option":
         if value is None:
@@ -189,8 +213,10 @@ def _to_ptr(desc, value, keep):
 def _from_slot(desc, slot, taken=None):
     """Read a Python value out of a slot."""
     kind = desc[0]
-    if kind == "int":
+    if kind in _INT_RANGES:
         return slot.i
+    if kind == "char":
+        return _chr(slot.i)
     if kind == "bool":
         return slot.i != 0
     if kind == "float":
@@ -219,8 +245,13 @@ def _from_ptr(desc, address, taken=None):
     if not address:
         raise ValueError(f"unexpected NULL for a value of kind {{kind}}")
     if kind == "string":
+        # An OCaml string is any sequence of bytes. Bytes that are not valid
+        # UTF-8 become lone surrogates, which encode back to the same bytes.
         length = ctypes.c_int64.from_address(address).value
-        return ctypes.string_at(address + 8, length).decode("utf-8")
+        return ctypes.string_at(address + 8, length).decode("utf-8", "surrogateescape")
+    if kind == "bytes":
+        length = ctypes.c_int64.from_address(address).value
+        return ctypes.string_at(address + 8, length)
     if kind == "list":
         length = ctypes.c_int64.from_address(address).value
         items = (_Slot * length).from_address(address + _SLOT_SIZE)
@@ -250,7 +281,7 @@ def _from_result(desc, address):
 def _drop_handles(desc, address, owned):
     """Release the handles in the value at a C address, except those in owned."""
     kind = desc[0]
-    if not address or kind == "string":
+    if not address or kind in ("string", "bytes"):
         return
     if kind == "handle":
         if address not in owned:
@@ -273,6 +304,16 @@ def _drop_handles(desc, address, owned):
 '''
 
 
+# Names a generated function must not take, because the generated module uses
+# them itself: its imports, the types named in annotations, and every private
+# name of the runtime above.
+RESERVED_FUNCTION_NAMES = frozenset(
+    {"ctypes", "struct", "sys", "threading", "int", "float", "bool", "str", "bytes"}
+    | {"_lib", "_lib_ext", "_lib_path"}
+    | set(re.findall(r"\b_[A-Za-z]\w*", RUNTIME))
+)
+
+
 class PythonGenerator:
     """Generate Python wrapper code."""
 
@@ -283,16 +324,52 @@ class PythonGenerator:
         "float": "float",
         "bool": "bool",
         "unit": "None",
+        "int32": "int",
+        "int64": "int",
+        "nativeint": "int",
+        "char": "str",
+        "bytes": "bytes",
     }
 
     # Map IR types to the ctypes used at the top level of a call
     CTYPES_MAP: dict[str, str] = {
-        "string": "ctypes.c_void_p",
-        "int": "ctypes.c_int64",
-        "float": "ctypes.c_double",
-        "bool": "ctypes.c_int",
-        "unit": "None",
+        **{name: scalar.ctypes for name, scalar in marshal.SCALAR_TYPES.items()},
+        **{name: "ctypes.c_void_p" for name in marshal.BUFFERS},
     }
+
+    @staticmethod
+    def error_class_name(module_name: str) -> str:
+        """
+        Name of the exception class of a generated module: "<Module>Error".
+
+        A module called "value" would get "ValueError", which would hide the
+        builtin inside the generated module, so such a name gets a trailing
+        underscore.
+        """
+        name = sanitize_module_name(module_name).capitalize() + "Error"
+        return name + "_" if hasattr(builtins, name) else name
+
+    @staticmethod
+    def python_names(module: IRModule) -> dict[str, str]:
+        """
+        Map each OCaml function name to the name of its Python wrapper.
+
+        The names are the same unless the OCaml name cannot be used in the
+        generated module: a Python keyword ("lambda"), or a name the module
+        itself relies on ("sys", "int", "_lib"). Those get a trailing
+        underscore, following PEP 8 ("lambda_").
+        """
+        names: dict[str, str] = {}
+        taken = set(RESERVED_FUNCTION_NAMES) | {f.name for f in module.functions}
+        for func in module.functions:
+            name = func.name
+            if keyword.iskeyword(name) or name in RESERVED_FUNCTION_NAMES:
+                name += "_"
+                while name in taken:
+                    name += "_"
+                taken.add(name)
+            names[func.name] = name
+        return names
 
     @staticmethod
     def _sanitize_identifier(name: str) -> str:
@@ -309,7 +386,8 @@ class PythonGenerator:
         marshal.check_module(module)
         # Sanitize module name for Python identifiers and filenames
         safe_name = sanitize_module_name(module_name)
-        error_class = safe_name.capitalize() + "Error"
+        error_class = self.error_class_name(module_name)
+        names = self.python_names(module)
 
         lines = [
             "# Generated by polyglot-ffi",
@@ -335,9 +413,9 @@ class PythonGenerator:
             "_lib = ctypes.CDLL(str(_lib_path))",
             "",
             "# Initialize OCaml runtime",
-            "_lib.ml_init.argtypes = []",
-            "_lib.ml_init.restype = None",
-            "_lib.ml_init()",
+            "_lib.polyglot_init.argtypes = []",
+            "_lib.polyglot_init.restype = None",
+            "_lib.polyglot_init()",
             "",
             "# Error reporting and handle release",
             "_lib.polyglot_take_error.argtypes = []",
@@ -385,7 +463,9 @@ class PythonGenerator:
 
         # Generate wrapper functions
         for func in module.functions:
-            lines.extend(self._generate_function_wrapper(func, module_name, error_class))
+            lines.extend(
+                self._generate_function_wrapper(func, module_name, error_class, names[func.name])
+            )
             lines.append("")
 
         return "\n".join(lines)
@@ -396,17 +476,18 @@ class PythonGenerator:
         return [p for p in func.params if not marshal.is_unit(p.type)]
 
     def _generate_function_wrapper(
-        self, func: IRFunction, module_name: str, error_class: str
+        self, func: IRFunction, module_name: str, error_class: str, python_name: str | None = None
     ) -> list:
         """Generate Python wrapper for a single function."""
         lines = []
+        python_name = python_name or func.name
 
         # Function signature (unit parameters are left out of the Python signature)
         c_params = self._c_params(func)
         params = [f"{p.name}: {self._get_py_type(p.type)}" for p in c_params]
         return_type = self._get_py_type(func.return_type)
 
-        lines.append(f"def {func.name}({', '.join(params)}) -> {return_type}:")
+        lines.append(f"def {python_name}({', '.join(params)}) -> {return_type}:")
 
         # Docstring
         if func.doc:
@@ -429,6 +510,8 @@ class PythonGenerator:
             lines.append("        return None")
         elif ret.kind == TypeKind.PRIMITIVE and ret.name == "bool":
             lines.append("        return _bool(result)")
+        elif ret.kind == TypeKind.PRIMITIVE and ret.name == "char":
+            lines.append("        return _chr(result)")
         elif marshal.is_scalar(ret):
             lines.append("        return result")
         elif marshal.is_handle(ret):
@@ -466,6 +549,10 @@ class PythonGenerator:
         if ir_type.kind == TypeKind.PRIMITIVE:
             if ir_type.name == "int":
                 return f"_check_int({param.name})"
+            if ir_type.name in marshal.INT_RANGES:
+                return f'_check_int({param.name}, "{ir_type.name}")'
+            if ir_type.name == "char":
+                return f"_char_code({param.name})"
             if ir_type.name == "float":
                 return f"_float({param.name})"
             if ir_type.name == "bool":
@@ -484,7 +571,7 @@ class PythonGenerator:
         - Custom types: Class names
         """
         if ir_type.is_primitive():
-            return self.PY_TYPE_MAP.get(ir_type.name, "str")
+            return self.PY_TYPE_MAP[ir_type.name]
 
         # Handle option types
         if ir_type.kind == TypeKind.OPTION:
