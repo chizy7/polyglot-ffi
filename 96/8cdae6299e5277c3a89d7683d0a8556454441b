@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_4b92222a7e3841 21
+  s_1b84d8749be223::t_98ad735ddbdf0a 22
+CONTRIBUTING.md
+  s_1b84d8749be223::t_98ad735ddbdf0a 132-137,141-142,147-148,161-164
+  s_1b84d8749be223::t_7a38cc8b77fb84 138-140,143-146,149-160
+src/polyglot_ffi/cli/main.py
+  s_1b84d8749be223::t_98ad735ddbdf0a 189-199
+src/polyglot_ffi/parsers/ocaml.py
+  s_1b84d8749be223::t_4b92222a7e3841 57-81,347-349,390,403-407,420,426,433,437-438
+  s_1b84d8749be223::t_edd8db090c6a69 436,439
+tests/integration/test_generate_cli.py
+  s_1b84d8749be223::t_98ad735ddbdf0a 61-106
+tests/unit/test_complex_types.py
+  s_1b84d8749be223::t_edd8db090c6a69 8,160-169
+  s_1b84d8749be223::t_4b92222a7e3841 141-159,171-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "968cdae6299e5277c3a89d7683d0a8556454441b",
+  "prompts": {},
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:ce3b9c9497aae97322c8b1da1ba7b83d1761eef5a9fc251b11a0699ae95ef351",
+      "stats": {
+        "total_additions": 33,
+        "total_deletions": 8,
+        "accepted_lines": 32,
+        "overriden_lines": 0,
+        "files": {
+          "CONTRIBUTING.md": {
+            "total_additions": 19,
+            "total_deletions": 6,
+            "accepted_lines": 19,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/parsers/ocaml.py": {
+            "total_additions": 2,
+            "total_deletions": 1,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_complex_types.py": {
+            "total_additions": 12,
+            "total_deletions": 1,
+            "accepted_lines": 11,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"968cdae6299e5277c3a89d7683d0a8556454441b","tree":"23908a31a579d38bc6eb89a59eedf62b44fd6abc","files":{"CHANGELOG.md":"a3db41d2de2bfd0c470103211b0580f4208e0745","CONTRIBUTING.md":"a61e40659c15bd4656d9761852bdd7210ec845f1","src/polyglot_ffi/cli/main.py":"1e6a0dc0d1a248ff5b6f28fdbdd92f96e6f3f804","src/polyglot_ffi/parsers/ocaml.py":"d8c95ac9112648848876e629a9ee78fb1bcb5761","tests/integration/test_generate_cli.py":"6109dcfcb2545eca40f121ad6ebd04f645be91d8","tests/unit/test_complex_types.py":"7f8a6d9e981bf5f84fb1fbf506a341a680703e68"},"digest":"835d4231fbd2b813cb1bc6850ee8f9aebb972ec884c1252e65295b5934e75acf"}
+}
