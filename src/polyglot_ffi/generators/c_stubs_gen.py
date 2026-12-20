@@ -111,6 +111,9 @@ class CStubGenerator:
         ]
 
         for func in module.functions:
+            if func.doc:
+                safe_doc = func.doc.replace("*/", "* /").replace("\n", " ")
+                lines.append(f"/* {safe_doc} */")
             lines.extend(self._generate_function_stub(func))
             lines.append("")
 
@@ -135,6 +138,9 @@ class CStubGenerator:
 
         # Function declarations
         for func in module.functions:
+            if func.doc:
+                safe_doc = func.doc.replace("*/", "* /").replace("\n", " ")
+                lines.append(f"/* {safe_doc} */")
             c_return = self._get_c_type(func.return_type)
             # Filter out unit parameters - they should not appear in C signatures
             non_unit_params = [p for p in func.params if p.type.name != "unit"]

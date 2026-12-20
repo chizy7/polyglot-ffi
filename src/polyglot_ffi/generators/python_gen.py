@@ -137,7 +137,10 @@ class PythonGenerator:
 
         # Docstring
         if func.doc:
-            lines.append(f'    """{func.doc}"""')
+            escaped_doc = func.doc.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+            if escaped_doc.endswith('"'):
+                escaped_doc = escaped_doc[:-1] + '\\"'
+            lines.append(f'    """{escaped_doc}"""')
         else:
             lines.append(f'    """Call OCaml {func.name} function"""')
 

@@ -325,3 +325,63 @@ val add : int -> int -> int
 
         assert len(module.functions) == 1
         assert module.functions[0].name == "add"
+
+
+class TestDocCommentExtraction:
+    """Tests for extracting OCaml (** ... *) doc comments into IR and generated code."""
+
+    def test_following_preceding_and_inline_function_docs(self):
+        mli = """
+val greet : string -> string
+(** Greet someone by name *)
+
+(** Add two integers *)
+val add : int -> int -> int
+
+val ping : unit -> bool (** Check liveness *)
+"""
+        module = OCamlParser(mli, "docs.mli").parse()
+        docs = {fn.name: fn.doc for fn in module.functions}
+        assert docs["greet"] == "Greet someone by name"
+        assert docs["add"] == "Add two integers"
+        assert docs["ping"] == "Check liveness"
+
+    def test_blank_line_prevents_attaching_unrelated_doc(self):
+        mli = """
+(** Module header, not attached to greet *)
+
+val greet : string -> string
+"""
+        module = OCamlParser(mli, "docs.mli").parse()
+        assert module.functions[0].doc == ""
+
+    def test_type_definition_doc_comment(self):
+        mli = """
+(** A user record *)
+type user = { name: string; age: int }
+"""
+        module = OCamlParser(mli, "docs.mli").parse()
+        assert len(module.type_definitions) == 1
+        assert module.type_definitions[0].doc == "A user record"
+
+    def test_generated_python_and_c_emit_and_escape_docs(self):
+        from polyglot_ffi.generators.c_stubs_gen import CStubGenerator
+        from polyglot_ffi.generators.python_gen import PythonGenerator
+
+        mli = (
+            'val greet : string -> string\n'
+            '(** Greet with """quotes""" and C:\\path and */ end *)\n'
+        )
+        module = OCamlParser(mli, "docs.mli").parse()
+        assert module.functions[0].doc != ""
+
+        py_code = PythonGenerator().generate(module, "docs")
+        # Generated Python must be syntactically valid
+        compile(py_code, "docs.py", "exec")
+        assert "Greet with" in py_code
+
+        c_stubs = CStubGenerator().generate_stubs(module, "docs")
+        c_header = CStubGenerator().generate_header(module, "docs")
+        assert "/* Greet with" in c_stubs
+        assert "/* Greet with" in c_header
+        assert "* / end */" in c_stubs

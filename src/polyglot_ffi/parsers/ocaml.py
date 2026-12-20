@@ -97,9 +97,76 @@ class OCamlParser:
             doc="",
         )
 
+    @staticmethod
+    def _clean_doc_comment(raw: str) -> str:
+        """Normalize the interior text of an OCaml (** ... *) doc comment."""
+        cleaned_lines = []
+        for line in raw.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("*"):
+                stripped = stripped[1:].lstrip()
+            cleaned_lines.append(stripped)
+        return "\n".join(cleaned_lines).strip()
+
+    def _extract_preceding_doc(self, start_idx: int, consumed_doc_lines: set[int]) -> str:
+        """Extract a (** ... *) doc comment immediately preceding start_idx (no blank line)."""
+        if start_idx <= 0:
+            return ""
+        end_idx = start_idx - 1
+        if end_idx in consumed_doc_lines:
+            return ""
+        end_line = self.lines[end_idx].strip()
+        if not end_line.endswith("*)"):
+            return ""
+
+        # Single-line comment right above the item
+        if end_line.startswith("(**"):
+            consumed_doc_lines.add(end_idx)
+            return self._clean_doc_comment(end_line[3:-2])
+
+        # Multi-line comment ending on end_idx
+        j = end_idx - 1
+        while j >= 0:
+            if j in consumed_doc_lines:
+                return ""
+            s = self.lines[j].strip()
+            if s.startswith("(**"):
+                block = "\n".join(self.lines[j : end_idx + 1]).strip()
+                if block.startswith("(**") and block.endswith("*)"):
+                    for k in range(j, end_idx + 1):
+                        consumed_doc_lines.add(k)
+                    return self._clean_doc_comment(block[3:-2])
+                return ""
+            if s.startswith("(*"):
+                return ""
+            j -= 1
+        return ""
+
+    def _extract_following_doc(self, next_idx: int, consumed_doc_lines: set[int]) -> tuple[str, int]:
+        """Extract a (** ... *) doc comment immediately following an item (no blank line)."""
+        if next_idx >= len(self.lines) or next_idx in consumed_doc_lines:
+            return "", 0
+        first = self.lines[next_idx].strip()
+        if not first.startswith("(**"):
+            return "", 0
+        if first.endswith("*)") and len(first) >= 5:
+            consumed_doc_lines.add(next_idx)
+            return self._clean_doc_comment(first[3:-2]), 1
+
+        j = next_idx + 1
+        while j < len(self.lines):
+            if self.lines[j].strip().endswith("*)"):
+                block = "\n".join(self.lines[next_idx : j + 1]).strip()
+                for k in range(next_idx, j + 1):
+                    consumed_doc_lines.add(k)
+                return self._clean_doc_comment(block[3:-2]), (j - next_idx + 1)
+            j += 1
+        return "", 0
+
     def _extract_functions(self) -> list[IRFunction]:
         """Extract all function signatures from the file."""
         functions = []
+        consumed_doc_lines: set[int] = set()
         i = 0
 
         while i < len(self.lines):
@@ -107,10 +174,18 @@ class OCamlParser:
 
             # Look for function declarations starting with 'val'
             if line.startswith("val "):
-                func, doc, lines_consumed = self._parse_function(self.lines[i:], i + 1)
+                preceding_doc = self._extract_preceding_doc(i, consumed_doc_lines)
+                func, inline_doc, lines_consumed = self._parse_function(self.lines[i:], i + 1)
+                following_doc = ""
+                following_lines = 0
+                if not inline_doc:
+                    following_doc, following_lines = self._extract_following_doc(
+                        i + lines_consumed, consumed_doc_lines
+                    )
                 if func:
+                    func.doc = inline_doc or following_doc or preceding_doc
                     functions.append(func)
-                i += lines_consumed
+                i += lines_consumed + following_lines
             else:
                 i += 1
 
@@ -119,6 +194,7 @@ class OCamlParser:
     def _extract_type_definitions(self) -> list[IRTypeDefinition]:
         """Extract all type definitions (records and variants) from the file."""
         type_defs = []
+        consumed_doc_lines: set[int] = set()
         i = 0
 
         while i < len(self.lines):
@@ -126,10 +202,20 @@ class OCamlParser:
 
             # Look for type definitions starting with 'type'
             if line.startswith("type ") and "=" in line:
+                preceding_doc = self._extract_preceding_doc(i, consumed_doc_lines)
+                inline_match = re.search(r"\(\*\*\s*(.*?)\s*\*\)", line)
+                inline_doc = self._clean_doc_comment(inline_match.group(1)) if inline_match else ""
                 typedef, lines_consumed = self._parse_type_definition(self.lines[i:], i + 1)
+                following_doc = ""
+                following_lines = 0
+                if not inline_doc:
+                    following_doc, following_lines = self._extract_following_doc(
+                        i + lines_consumed, consumed_doc_lines
+                    )
                 if typedef:
+                    typedef.doc = inline_doc or following_doc or preceding_doc
                     type_defs.append(typedef)
-                i += lines_consumed
+                i += lines_consumed + following_lines
             else:
                 i += 1
 
@@ -165,7 +251,7 @@ class OCamlParser:
                 if next_line and not next_line.startswith("|") and "{" not in full_def:
                     break
 
-        full_def = full_def.strip()
+        full_def = re.sub(r"\(\*\*.*?\*\)", "", full_def).strip()
 
         try:
             # Match: type name = definition
