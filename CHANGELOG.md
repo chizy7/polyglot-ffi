@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 ### Changed
+- **The C interface between the generated stubs and the generated Python wrapper changed.** Regenerate bindings after upgrading; a wrapper and a library built by different versions do not work together. `int` is `int64_t`; strings, options, lists and tuples are pointers laid out as described in the generated header and in `docs/type-mapping.md`; list parameters no longer take a separate length argument; `ml_free_option`, `ml_free_list_result`, `ml_free_string_list_result` and `ml_free_tuple_list_result` are replaced by one `polyglot_free_<type>` function per return type
 - **Dropped Python 3.10 support** (end of life since October 2026); Python 3.11+ is now required
 - Declared and tested support for Python 3.14 and 3.15 (CI matrix and classifiers)
 - Removed the `tomli` dependency; `tomllib` from the standard library is used directly
@@ -18,6 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: bumped `actions/checkout` and `actions/setup-python` to v7 and `codecov/codecov-action` to v7 (using its `files` input)
 
 ### Fixed
+- **Rewrote value marshaling in the generated C stubs and Python wrapper as one recursive scheme**, so any nesting of `option`, `list` and tuple works as a parameter and as a result. Shapes that used to come back as raw pointers (`int list option`, `int option list`, `int list list` results, lists of tuples as parameters, tuples containing lists or tuples) are now converted (#61)
+- OCaml `int` is no longer truncated to 32 bits; the full 63-bit range is passed, and a Python `int` outside it raises an error (#52)
+- Returned strings, tuples and nested values are freed after being copied into Python (#54)
+- `option` parameters work, including `None` and `string option` (#55)
+- `bool list` values are no longer corrupted in either direction (#56)
+- Tuples containing `0`, `false` or negative integers are converted correctly (#57)
+- Functions with four or more parameters compile; all arities use `caml_callbackN` (#58)
+- Functions with two or more list parameters compile (#59)
+- A `unit` parameter that is not the only parameter is passed in position, so the function is fully applied (#60)
+- Strings are passed with their length, so embedded NUL bytes survive the round trip
+- Types that cannot be marshaled (type variables, unknown primitives) stop `generate` with an error naming the function, before any file is written
 - Parse tuple elements before applying OCaml `list` and `option` to the correct group. Report unsupported higher-order types without splitting their inner arrows; balanced parentheses are no longer reported as unbalanced, and very deeply nested types report a parse error (#68).
 - `generate` reports invalid project configuration before starting and shows source parse errors with a single location, including a configuration that lists no source files (#72).
 

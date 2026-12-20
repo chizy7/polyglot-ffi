@@ -23,6 +23,7 @@ from polyglot_ffi.ir.types import (
     TypeKind,
 )
 from polyglot_ffi.type_system.registry import TypeRegistry
+from polyglot_ffi.utils.errors import GenerationError
 
 
 class TestCtypesGeneratorEdgeCases:
@@ -49,11 +50,10 @@ class TestCtypesGeneratorEdgeCases:
         )
 
         result = gen.generate_function_description(module)
-        # String option types are represented as nullable strings (not ptr string)
-        # because string is already a pointer (char*) in C
+        # Options are nullable pointers
         assert "process_optional" in result
         assert "ml_process_optional" in result
-        assert "string" in result
+        assert "((ptr void) @-> returning (ptr void))" in result
 
     def test_list_type_generation(self):
         """Test generating ctypes for list types."""
@@ -196,11 +196,9 @@ class TestCtypesGeneratorEdgeCases:
             type_definitions=[],
         )
 
-        result = gen.generate_function_description(module)
-        # Unknown primitives should fall back to string in OCaml ctypes
-        assert "string @->" in result
-        assert "process_unknown" in result
-        assert "ml_process_unknown" in result
+        # Unknown primitives are rejected instead of being treated as strings
+        with pytest.raises(GenerationError, match="unknown primitive type 'unknown'"):
+            gen.generate_function_description(module)
 
     def test_option_without_params(self):
         """Test option type without parameters."""
@@ -221,14 +219,12 @@ class TestCtypesGeneratorEdgeCases:
             type_definitions=[],
         )
 
-        result = gen.generate_function_description(module)
-        # Option without params should still be ptr void in OCaml ctypes
-        assert "ptr void" in result
-        assert "process_empty_option" in result
-        assert "ml_process_empty_option" in result
+        # An option without an element type cannot be marshaled
+        with pytest.raises(GenerationError, match="without an element type"):
+            gen.generate_function_description(module)
 
     def test_unsupported_type_raises_error(self):
-        """Test that unsupported types raise ValueError."""
+        """Test that unsupported types raise GenerationError."""
         gen = CtypesGenerator()
         module = IRModule(
             name="test",
@@ -244,10 +240,11 @@ class TestCtypesGeneratorEdgeCases:
             type_definitions=[],
         )
 
-        with pytest.raises(ValueError) as exc_info:
+        with pytest.raises(GenerationError) as exc_info:
             gen.generate_function_description(module)
 
-        assert "Unsupported type" in str(exc_info.value)
+        assert "process_function" in str(exc_info.value)
+        assert "function types" in str(exc_info.value)
 
 
 class TestCStubGeneratorEdgeCases:

@@ -9,8 +9,130 @@ Generates Python wrapper code with support for:
 - Custom types (records, variants)
 """
 
+from polyglot_ffi.generators import marshal
 from polyglot_ffi.ir.types import IRFunction, IRModule, IRParameter, IRType, TypeKind
 from polyglot_ffi.utils.naming import sanitize_module_name
+
+# Support code copied into every generated module. It converts Python values to
+# and from the layout described in marshal.py, driven by a type descriptor such
+# as ("list", ("tuple", ("int",), ("string",))).
+RUNTIME = f'''
+# --- Marshaling runtime -------------------------------------------------------
+# A slot holds one value: int, bool and unit in .i, float in .d, a pointer in .p.
+
+# Private names for the builtins used below, so that an OCaml function called
+# "range", "len" or "list" cannot shadow them.
+_isinstance, _len, _list, _tuple, _range = isinstance, len, list, tuple, range
+_enumerate, _float, _type, _bool, _int, _str = enumerate, float, type, bool, int, str
+
+
+class _Slot(ctypes.Union):
+    _fields_ = [("i", ctypes.c_int64), ("d", ctypes.c_double), ("p", ctypes.c_void_p)]
+
+
+_SLOT_SIZE = ctypes.sizeof(_Slot)
+_INT_MIN = {marshal.OCAML_INT_MIN}
+_INT_MAX = {marshal.OCAML_INT_MAX}
+
+
+def _check_int(value):
+    """Reject values that are not ints or do not fit in OCaml's 63-bit int."""
+    if _isinstance(value, _bool) or not _isinstance(value, _int):
+        raise TypeError(f"expected int, got {{_type(value).__name__}}")
+    if not _INT_MIN <= value <= _INT_MAX:
+        raise OverflowError(f"{{value}} does not fit in an OCaml int (63 bits)")
+    return value
+
+
+def _to_slot(desc, value, slot, keep):
+    """Store a Python value in a slot. Buffers it points to are added to keep."""
+    kind = desc[0]
+    if kind == "int":
+        slot.i = _check_int(value)
+    elif kind == "bool":
+        if not _isinstance(value, _bool):
+            raise TypeError(f"expected bool, got {{_type(value).__name__}}")
+        slot.i = 1 if value else 0
+    elif kind == "float":
+        slot.d = _float(value)
+    elif kind == "unit":
+        slot.i = 0
+    else:
+        slot.p = _to_ptr(desc, value, keep)
+
+
+def _to_ptr(desc, value, keep):
+    """Build the C representation of a value and return its address."""
+    kind = desc[0]
+    if kind == "handle":
+        return value
+    if kind == "string":
+        if not _isinstance(value, _str):
+            raise TypeError(f"expected str, got {{_type(value).__name__}}")
+        data = value.encode("utf-8")
+        buf = ctypes.create_string_buffer(struct.pack("=q", _len(data)) + data, _len(data) + 9)
+    elif kind == "option":
+        if value is None:
+            return None
+        buf = _Slot()
+        _to_slot(desc[1], value, buf, keep)
+    elif kind == "list":
+        items = _list(value)
+        buf = (_Slot * (_len(items) + 1))()
+        buf[0].i = _len(items)
+        for index, item in _enumerate(items):
+            _to_slot(desc[1], item, buf[index + 1], keep)
+    elif kind == "tuple":
+        if _len(value) != _len(desc) - 1:
+            raise TypeError(f"expected a tuple of {{_len(desc) - 1}} elements, got {{_len(value)}}")
+        buf = (_Slot * _len(value))()
+        for index, item in _enumerate(value):
+            _to_slot(desc[index + 1], item, buf[index], keep)
+    else:
+        raise TypeError(f"cannot pass a value of kind {{kind}}")
+    keep.append(buf)
+    return ctypes.addressof(buf)
+
+
+def _from_slot(desc, slot):
+    """Read a Python value out of a slot."""
+    kind = desc[0]
+    if kind == "int":
+        return slot.i
+    if kind == "bool":
+        return slot.i != 0
+    if kind == "float":
+        return slot.d
+    if kind == "unit":
+        return None
+    return _from_ptr(desc, slot.p)
+
+
+def _from_ptr(desc, address):
+    """Copy the value at a C address into Python objects."""
+    kind = desc[0]
+    if kind == "handle":
+        return address
+    if kind == "option":
+        if not address:
+            return None
+        return _from_slot(desc[1], _Slot.from_address(address))
+    if not address:
+        raise ValueError(f"unexpected NULL for a value of kind {{kind}}")
+    if kind == "string":
+        length = ctypes.c_int64.from_address(address).value
+        return ctypes.string_at(address + 8, length).decode("utf-8")
+    if kind == "list":
+        length = ctypes.c_int64.from_address(address).value
+        items = (_Slot * length).from_address(address + _SLOT_SIZE)
+        return [_from_slot(desc[1], items[index]) for index in _range(length)]
+    if kind == "tuple":
+        items = (_Slot * (_len(desc) - 1)).from_address(address)
+        return _tuple(_from_slot(desc[index + 1], items[index]) for index in _range(_len(desc) - 1))
+    raise TypeError(f"cannot read a value of kind {{kind}}")
+
+# ------------------------------------------------------------------------------
+'''
 
 
 class PythonGenerator:
@@ -25,12 +147,12 @@ class PythonGenerator:
         "unit": "None",
     }
 
-    # Map IR types to ctypes
+    # Map IR types to the ctypes used at the top level of a call
     CTYPES_MAP: dict[str, str] = {
-        "string": "ctypes.c_char_p",
-        "int": "ctypes.c_int",
+        "string": "ctypes.c_void_p",
+        "int": "ctypes.c_int64",
         "float": "ctypes.c_double",
-        "bool": "ctypes.c_bool",
+        "bool": "ctypes.c_int",
         "unit": "None",
     }
 
@@ -46,6 +168,7 @@ class PythonGenerator:
 
     def generate(self, module: IRModule, module_name: str) -> str:
         """Generate Python wrapper module."""
+        marshal.check_module(module)
         # Sanitize module name for Python identifiers and filenames
         safe_name = sanitize_module_name(module_name)
         error_class = safe_name.capitalize() + "Error"
@@ -55,6 +178,7 @@ class PythonGenerator:
             f"# {safe_name}_py.py",
             "",
             "import ctypes",
+            "import struct",
             "import sys",
             "from pathlib import Path",
             "from typing import Optional, List, Tuple, Any",
@@ -76,42 +200,31 @@ class PythonGenerator:
             "_lib.ml_init.restype = None",
             "_lib.ml_init()",
             "",
-            "# Configure memory cleanup functions",
-            "_lib.ml_free_option.argtypes = [ctypes.c_void_p]",
-            "_lib.ml_free_option.restype = None",
-            "_lib.ml_free_list_result.argtypes = [ctypes.c_void_p]",
-            "_lib.ml_free_list_result.restype = None",
-            "_lib.ml_free_string_list_result.argtypes = [ctypes.c_void_p]",
-            "_lib.ml_free_string_list_result.restype = None",
-            "_lib.ml_free_tuple_list_result.argtypes = [ctypes.c_void_p]",
-            "_lib.ml_free_tuple_list_result.restype = None",
-            "",
             f"class {error_class}(Exception):",
             f'    """Raised when {module_name} operations fail"""',
             "    pass",
             "",
         ]
+        lines.extend(RUNTIME.strip("\n").split("\n"))
+        lines.append("")
+
+        # Configure the functions that release returned values
+        to_free = marshal.return_types_to_free(module)
+        if to_free:
+            lines.append("# Configure memory cleanup functions")
+            for ir_type in to_free:
+                name = f"polyglot_free_{marshal.mangle(ir_type)}"
+                lines.append(f"_lib.{name}.argtypes = [ctypes.c_void_p]")
+                lines.append(f"_lib.{name}.restype = None")
+            lines.append("")
 
         # Configure ctypes for each function
         for func in module.functions:
             lines.append(f"# Configure {func.name}")
-
-            # Set argtypes (filter out unit parameters - they don't appear in C signatures)
-            non_unit_params = [p for p in func.params if p.type.name != "unit"]
-            if non_unit_params:
-                argtypes = []
-                for p in non_unit_params:
-                    argtypes.append(self._get_ctypes(p.type))
-                    # For list types, add a length parameter (ctypes.c_int)
-                    if p.type.kind == TypeKind.LIST:
-                        argtypes.append("ctypes.c_int")
-                lines.append(f"_lib.ml_{func.name}.argtypes = [{', '.join(argtypes)}]")
-            else:
-                lines.append(f"_lib.ml_{func.name}.argtypes = []")
-
-            # Set restype
-            restype = self._get_ctypes(func.return_type)
-            lines.append(f"_lib.ml_{func.name}.restype = {restype}")
+            # Unit parameters carry no data and do not appear in the C signature
+            argtypes = [self._get_ctypes(p.type) for p in self._c_params(func)]
+            lines.append(f"_lib.ml_{func.name}.argtypes = [{', '.join(argtypes)}]")
+            lines.append(f"_lib.ml_{func.name}.restype = {self._get_ctypes(func.return_type)}")
             lines.append("")
 
         # Generate wrapper functions
@@ -121,19 +234,23 @@ class PythonGenerator:
 
         return "\n".join(lines)
 
+    @staticmethod
+    def _c_params(func: IRFunction) -> list[IRParameter]:
+        """Parameters that appear in the C signature (unit carries no data)."""
+        return [p for p in func.params if not marshal.is_unit(p.type)]
+
     def _generate_function_wrapper(
         self, func: IRFunction, module_name: str, error_class: str
     ) -> list:
         """Generate Python wrapper for a single function."""
         lines = []
 
-        # Function signature (filter out unit parameters from Python signature)
-        non_unit_params = [p for p in func.params if p.type.name != "unit"]
-        params = [f"{p.name}: {self._get_py_type(p.type)}" for p in non_unit_params]
-        params_str = ", ".join(params) if params else ""
+        # Function signature (unit parameters are left out of the Python signature)
+        c_params = self._c_params(func)
+        params = [f"{p.name}: {self._get_py_type(p.type)}" for p in c_params]
         return_type = self._get_py_type(func.return_type)
 
-        lines.append(f"def {func.name}({params_str}) -> {return_type}:")
+        lines.append(f"def {func.name}({', '.join(params)}) -> {return_type}:")
 
         # Docstring
         if func.doc:
@@ -143,76 +260,51 @@ class PythonGenerator:
 
         lines.append("    try:")
 
-        # Convert arguments (only non-unit parameters)
-        call_args = []
-        for param in non_unit_params:
-            if param.type.kind == TypeKind.LIST:
-                # Convert Python list to C array + length
-                lines.extend(self._generate_list_to_c_conversion(param))
-                call_args.append(f"{param.name}_array")
-                call_args.append(f"{param.name}_len")
-            elif param.type.kind == TypeKind.TUPLE:
-                # Convert Python tuple to C array
-                lines.extend(self._generate_tuple_to_c_conversion(param))
-                call_args.append(f"{param.name}_array")
-            elif param.type.name == "string":
-                call_args.append(f"{param.name}.encode('utf-8')")
-            else:
-                call_args.append(param.name)
+        # Buffers built for the arguments must stay alive until the call returns
+        if any(self._is_pointer(p.type) for p in c_params):
+            lines.append("        keep: list = []")
 
-        # Make the call
-        call_str = ", ".join(call_args) if call_args else ""
-        lines.append(f"        result = _lib.ml_{func.name}({call_str})")
+        call_args = [self._arg_expr(p) for p in c_params]
+        lines.append(f"        result = _lib.ml_{func.name}({', '.join(call_args)})")
 
-        # Handle return value
-        if func.return_type.kind == TypeKind.LIST:
-            # Handle list return types - convert C array to Python list
-            lines.extend(self._generate_c_to_list_conversion(func.return_type))
-        elif func.return_type.kind == TypeKind.TUPLE:
-            # Handle tuple return types - convert C array to Python tuple
-            lines.extend(self._generate_c_to_tuple_conversion(func.return_type))
-        elif func.return_type.kind == TypeKind.OPTION:
-            # Handle option types: None = NULL pointer, Some(x) = unwrap value
-            lines.append("        # Handle option type: NULL = None, otherwise unwrap value")
-            if func.return_type.params and func.return_type.params[0].is_primitive():
-                inner_type = func.return_type.params[0]
-                if inner_type.name == "string":
-                    lines.append("        if not result:")
-                    lines.append("            return None")
-                    lines.append("        # Result is c_void_p, convert to string and free")
-                    lines.append("        # Copy string from C memory to Python before freeing")
-                    lines.append("        value = ctypes.string_at(result).decode('utf-8')")
-                    lines.append("        # Clean up C-allocated string (strdup)")
-                    lines.append("        _lib.ml_free_option(result)")
-                    lines.append("        return value")
-                elif inner_type.name in ("int", "bool", "float"):
-                    lines.append("        if result is None:")
-                    lines.append("            return None")
-                    lines.append("        try:")
-                    lines.append("            value = result[0]  # Dereference pointer")
-                    lines.append("        except (ValueError, TypeError):")
-                    lines.append("            return None")
-                    lines.append("        # Clean up C-allocated memory")
-                    lines.append("        _lib.ml_free_option(result)")
-                    lines.append("        return value")
-                else:
-                    lines.append("        return result if result else None")
-            else:
-                lines.append("        return result if result else None")
-        elif func.return_type.name == "string":
-            lines.append("        if result is None:")
-            lines.append(f'            raise {error_class}("{func.name} returned NULL")')
-            lines.append("        return result.decode('utf-8')")
-        elif func.return_type.name == "unit":
+        ret = func.return_type
+        if marshal.is_unit(ret):
             lines.append("        return None")
-        else:
+        elif ret.kind == TypeKind.PRIMITIVE and ret.name == "bool":
+            lines.append("        return _bool(result)")
+        elif marshal.is_scalar(ret) or marshal.is_handle(ret):
             lines.append("        return result")
+        else:
+            # The C side allocated the result; copy it out, then release it
+            lines.append("        try:")
+            lines.append(f"            return _from_ptr({marshal.descriptor(ret)}, result)")
+            lines.append("        finally:")
+            lines.append(f"            _lib.polyglot_free_{marshal.mangle(ret)}(result)")
 
         # Error handling
         lines.append("    except Exception as e:")
-        lines.append(f'        raise {error_class}(f"{func.name} failed: {{e}}")')
+        lines.append(f'        raise {error_class}(f"{func.name} failed: {{e}}") from e')
 
         return lines
+
+    @staticmethod
+    def _is_pointer(ir_type: IRType) -> bool:
+        """True if a value of this type is passed as a pointer to a built buffer."""
+        return not marshal.is_scalar(ir_type) and not marshal.is_handle(ir_type)
+
+    def _arg_expr(self, param: IRParameter) -> str:
+        """Python expression converting an argument for the C call."""
+        ir_type = param.type
+        if ir_type.kind == TypeKind.PRIMITIVE:
+            if ir_type.name == "int":
+                return f"_check_int({param.name})"
+            if ir_type.name == "float":
+                return f"_float({param.name})"
+            if ir_type.name == "bool":
+                return f"_bool({param.name})"
+        if marshal.is_handle(ir_type):
+            return param.name
+        return f"_to_ptr({marshal.descriptor(ir_type)}, {param.name}, keep)"
 
     def _get_py_type(self, ir_type: IRType) -> str:
         """
@@ -258,332 +350,14 @@ class PythonGenerator:
 
     def _get_ctypes(self, ir_type: IRType) -> str:
         """
-        Convert IR type to ctypes type.
+        Convert IR type to the ctypes type used at the top level of a call.
 
-        For option types of primitives, use the appropriate pointer type.
-        For other complex types, use c_void_p as they're opaque pointers.
+        int, float and bool are native; everything else is a pointer to a value
+        laid out as described in the generated C header.
         """
-        if ir_type.is_primitive():
-            return self.CTYPES_MAP.get(ir_type.name, "ctypes.c_char_p")
-
-        # Handle option types - they become nullable pointers
-        if ir_type.kind == TypeKind.OPTION:
-            if ir_type.params and ir_type.params[0].is_primitive():
-                inner_type = ir_type.params[0]
-                if inner_type.name == "string":
-                    # Use c_void_p for strings to avoid automatic ctypes memory management
-                    # We'll manually convert and free the string
-                    return "ctypes.c_void_p"  # Nullable string pointer
-                elif inner_type.name == "int":
-                    return "ctypes.POINTER(ctypes.c_int)"  # Pointer to int
-                elif inner_type.name == "float":
-                    return "ctypes.POINTER(ctypes.c_double)"  # Pointer to double
-                elif inner_type.name == "bool":
-                    return "ctypes.POINTER(ctypes.c_bool)"  # Pointer to bool
-            # For option of complex types, use void*
-            return "ctypes.c_void_p"
-
-        # Other complex types are passed as opaque pointers
-        if ir_type.kind in (
-            TypeKind.LIST,
-            TypeKind.TUPLE,
-            TypeKind.CUSTOM,
-            TypeKind.RECORD,
-            TypeKind.VARIANT,
-        ):
-            return "ctypes.c_void_p"
-
-        raise ValueError(f"Unsupported type for ctypes: {ir_type}")
-
-    def _generate_list_to_c_conversion(self, param: "IRParameter") -> list:
-        """Generate code to convert Python list to C array + length."""
-        lines: list = []
-        param_name = param.name
-
-        if not param.type.params:
-            # No element type info
-            return lines
-
-        element_type = param.type.params[0]
-
-        # Special case: nested list (e.g., List[List[int]])
-        if (
-            element_type.kind == TypeKind.LIST
-            and element_type.params
-            and element_type.params[0].is_primitive()
-        ):
-            return self._generate_nested_list_to_c_conversion(param, element_type)
-
-        if not element_type.is_primitive():
-            # For other complex element types, not implemented yet
-            return lines
-
-        lines.append("        # Convert Python list to C array")
-        lines.append(f"        {param_name}_len = len({param_name})")
-
-        # Convert list to ctypes array
-        if element_type.name == "string":
-            lines.append(
-                f"        {param_name}_encoded = [s.encode('utf-8') for s in {param_name}]"
-            )
-            lines.append(
-                f"        {param_name}_array = (ctypes.c_char_p * {param_name}_len)"
-                f"(*{param_name}_encoded)"
-            )
-        elif element_type.name == "int":
-            lines.append(
-                f"        {param_name}_array = (ctypes.c_int * {param_name}_len)(*{param_name})"
-            )
-        elif element_type.name == "float":
-            lines.append(
-                f"        {param_name}_array = (ctypes.c_double * {param_name}_len)(*{param_name})"
-            )
-        elif element_type.name == "bool":
-            lines.append(
-                f"        {param_name}_array = (ctypes.c_bool * {param_name}_len)(*{param_name})"
-            )
-
-        return lines
-
-    def _generate_nested_list_to_c_conversion(
-        self, param: "IRParameter", inner_list_type: IRType
-    ) -> list:
-        """Generate code to convert Python nested list (List[List[T]]) to C array of arrays."""
-        lines: list = []
-        param_name = param.name
-
-        if not inner_list_type.params or not inner_list_type.params[0].is_primitive():
-            # Only support primitive inner types
-            return lines
-
-        inner_element_type = inner_list_type.params[0]
-
-        lines.append("        # Convert Python nested list to C array of arrays")
-        lines.append(f"        {param_name}_len = len({param_name})")
-        lines.append(f"        {param_name}_array = (ctypes.c_void_p * {param_name}_len)()")
-        lines.append(f"        for i, inner_list in enumerate({param_name}):")
-        lines.append("            inner_len = len(inner_list)")
-        lines.append("            # Create [length, array_ptr] pair for each inner list")
-        lines.append("            inner_pair = (ctypes.c_void_p * 2)()")
-        lines.append("            inner_pair[0] = ctypes.c_void_p(inner_len)")
-
-        # Convert inner list based on type
-        if inner_element_type.name == "string":
-            lines.append("            inner_encoded = [s.encode('utf-8') for s in inner_list]")
-            lines.append("            inner_arr = (ctypes.c_char_p * inner_len)(*inner_encoded)")
-        elif inner_element_type.name == "int":
-            lines.append("            inner_arr = (ctypes.c_int * inner_len)(*inner_list)")
-        elif inner_element_type.name == "float":
-            lines.append("            inner_arr = (ctypes.c_double * inner_len)(*inner_list)")
-        elif inner_element_type.name == "bool":
-            lines.append("            inner_arr = (ctypes.c_bool * inner_len)(*inner_list)")
-
-        lines.append("            inner_pair[1] = ctypes.cast(inner_arr, ctypes.c_void_p)")
-        lines.append(
-            f"            {param_name}_array[i] = ctypes.cast(inner_pair, ctypes.c_void_p)"
-        )
-
-        return lines
-
-    def _generate_c_to_list_conversion(self, return_type: IRType) -> list:
-        """Generate code to convert C array + length to Python list."""
-        lines = []
-
-        if not return_type.params:
-            # No element type specified
-            lines.append("        return result")
-            return lines
-
-        element_type = return_type.params[0]
-
-        # Handle lists of tuples
-        if element_type.kind == TypeKind.TUPLE:
-            return self._generate_c_to_list_of_tuples_conversion(element_type)
-
-        # For other complex element types, not implemented yet
-        if not element_type.is_primitive():
-            lines.append("        return result")
-            return lines
-
-        lines.append("        # Convert C array to Python list")
-        lines.append("        if not result:")
-        lines.append("            return []")
-        lines.append("        # Result is [length, array_ptr] - both as void*")
-        lines.append("        result_ptr = ctypes.cast(result, ctypes.POINTER(ctypes.c_void_p))")
-        lines.append("        # Length is stored as intptr_t, cast back to int")
-        lines.append("        list_len = ctypes.cast(result_ptr[0], ctypes.c_void_p).value or 0")
-        lines.append("        if list_len == 0:")
-        lines.append("            return []")
-        lines.append("        array_ptr = result_ptr[1]")
-
-        # Cast to appropriate array type and convert to Python list
-        if element_type.name == "string":
-            lines.append("        array = ctypes.cast(array_ptr, ctypes.POINTER(ctypes.c_char_p))")
-            lines.append(
-                "        python_list = [array[i].decode('utf-8') for i in range(list_len)]"
-            )
-            lines.append("        # Clean up C-allocated memory (strings + array + result)")
-            lines.append("        _lib.ml_free_string_list_result(result)")
-            lines.append("        return python_list")
-        elif element_type.name == "int":
-            lines.append("        array = ctypes.cast(array_ptr, ctypes.POINTER(ctypes.c_int))")
-            lines.append("        python_list = [array[i] for i in range(list_len)]")
-            lines.append("        # Clean up C-allocated memory")
-            lines.append("        _lib.ml_free_list_result(result)")
-            lines.append("        return python_list")
-        elif element_type.name == "float":
-            lines.append("        array = ctypes.cast(array_ptr, ctypes.POINTER(ctypes.c_double))")
-            lines.append("        python_list = [array[i] for i in range(list_len)]")
-            lines.append("        # Clean up C-allocated memory")
-            lines.append("        _lib.ml_free_list_result(result)")
-            lines.append("        return python_list")
-        elif element_type.name == "bool":
-            lines.append("        array = ctypes.cast(array_ptr, ctypes.POINTER(ctypes.c_bool))")
-            lines.append("        python_list = [bool(array[i]) for i in range(list_len)]")
-            lines.append("        # Clean up C-allocated memory")
-            lines.append("        _lib.ml_free_list_result(result)")
-            lines.append("        return python_list")
-
-        return lines
-
-    def _generate_c_to_list_of_tuples_conversion(self, tuple_type: IRType) -> list:
-        """Generate code to convert C array of tuples to Python list of tuples."""
-        lines = []
-
-        if not tuple_type.params or not all(p.is_primitive() for p in tuple_type.params):
-            # For complex tuple elements, not implemented yet
-            lines.append("        return result")
-            return lines
-
-        lines.append("        # Convert C array of tuples to Python list")
-        lines.append("        if not result:")
-        lines.append("            return []")
-        lines.append("        # Result is [length, tuple_array] - both as void*")
-        lines.append("        result_ptr = ctypes.cast(result, ctypes.POINTER(ctypes.c_void_p))")
-        lines.append("        # Length is stored as intptr_t, cast back to int")
-        lines.append("        list_len = ctypes.cast(result_ptr[0], ctypes.c_void_p).value or 0")
-        lines.append("        if list_len == 0:")
-        lines.append("            return []")
-        lines.append("        tuple_array_ptr = result_ptr[1]")
-        lines.append("        # Cast to array of void** (each tuple is a void**)")
-        lines.append(
-            "        tuple_array = ctypes.cast(tuple_array_ptr, ctypes.POINTER(ctypes.c_void_p))"
-        )
-        lines.append("        ")
-        lines.append("        # Convert each tuple")
-        lines.append("        python_list = []")
-        lines.append("        for i in range(list_len):")
-        lines.append(
-            "            tuple_ptr = ctypes.cast(tuple_array[i], ctypes.POINTER(ctypes.c_void_p))"
-        )
-        lines.append("            elements = []")
-
-        # Convert each element of the tuple
-        for j, elem_type in enumerate(tuple_type.params):
-            if elem_type.name == "string":
-                lines.append(
-                    f"            elem_{j} = ctypes.cast(tuple_ptr[{j}], "
-                    f"ctypes.c_char_p).value.decode('utf-8')"
-                )
-            elif elem_type.name == "int":
-                lines.append(
-                    f"            elem_{j} = int(ctypes.cast(tuple_ptr[{j}], "
-                    f"ctypes.c_void_p).value)"
-                )
-            elif elem_type.name == "float":
-                lines.append(
-                    f"            elem_{j} = ctypes.cast(tuple_ptr[{j}], "
-                    f"ctypes.POINTER(ctypes.c_double)).contents.value"
-                )
-            elif elem_type.name == "bool":
-                lines.append(
-                    f"            elem_{j} = bool(int(ctypes.cast(tuple_ptr[{j}], "
-                    f"ctypes.c_void_p).value))"
-                )
-
-            lines.append(f"            elements.append(elem_{j})")
-
-        lines.append("            python_list.append(tuple(elements))")
-        lines.append("        ")
-        lines.append("        # Clean up C-allocated memory")
-        lines.append("        _lib.ml_free_tuple_list_result(result)")
-        lines.append("        ")
-        lines.append("        return python_list")
-
-        return lines
-
-    def _generate_tuple_to_c_conversion(self, param: "IRParameter") -> list:
-        """Generate code to convert Python tuple to C array (void**)."""
-        lines: list = []
-        param_name = param.name
-
-        if not param.type.params or not all(p.is_primitive() for p in param.type.params):
-            # For complex element types, not implemented yet
-            return lines
-
-        tuple_size = len(param.type.params)
-
-        lines.append("        # Convert Python tuple to C array")
-        lines.append(f"        {param_name}_array = (ctypes.c_void_p * {tuple_size})()")
-
-        for i, elem_type in enumerate(param.type.params):
-            if elem_type.name == "string":
-                lines.append(
-                    f"        {param_name}_array[{i}] = ctypes.cast("
-                    f"ctypes.c_char_p({param_name}[{i}].encode('utf-8')), ctypes.c_void_p)"
-                )
-            elif elem_type.name == "int":
-                lines.append(
-                    f"        {param_name}_array[{i}] = ctypes.c_void_p({param_name}[{i}])"
-                )
-            elif elem_type.name == "float":
-                lines.append(f"        {param_name}_float_{i} = ctypes.c_double({param_name}[{i}])")
-                lines.append(
-                    f"        {param_name}_array[{i}] = ctypes.cast("
-                    f"ctypes.pointer({param_name}_float_{i}), ctypes.c_void_p)"
-                )
-            elif elem_type.name == "bool":
-                lines.append(
-                    f"        {param_name}_array[{i}] = ctypes.c_void_p(int({param_name}[{i}]))"
-                )
-
-        return lines
-
-    def _generate_c_to_tuple_conversion(self, return_type: IRType) -> list:
-        """Generate code to convert C array (void**) to Python tuple."""
-        lines = []
-
-        if not return_type.params or not all(p.is_primitive() for p in return_type.params):
-            # For complex element types, not implemented yet
-            lines.append("        return result")
-            return lines
-
-        tuple_size = len(return_type.params)
-
-        lines.append("        # Convert C array to Python tuple")
-        lines.append("        if not result:")
-        lines.append("            return " + str(tuple(None for _ in range(tuple_size))))
-        lines.append("        result_arr = ctypes.cast(result, ctypes.POINTER(ctypes.c_void_p))")
-        lines.append("        elements = []")
-
-        for i, elem_type in enumerate(return_type.params):
-            if elem_type.name == "string":
-                lines.append(
-                    f"        elem_{i} = ctypes.cast(result_arr[{i}], "
-                    f"ctypes.c_char_p).value.decode('utf-8')"
-                )
-            elif elem_type.name == "int":
-                lines.append(f"        elem_{i} = int(result_arr[{i}])")
-            elif elem_type.name == "float":
-                lines.append(
-                    f"        elem_{i} = ctypes.cast(result_arr[{i}], "
-                    f"ctypes.POINTER(ctypes.c_double)).contents.value"
-                )
-            elif elem_type.name == "bool":
-                lines.append(f"        elem_{i} = bool(int(result_arr[{i}]))")
-
-            lines.append(f"        elements.append(elem_{i})")
-
-        lines.append("        return tuple(elements)")
-
-        return lines
+        reason = marshal.unsupported_reason(ir_type)
+        if reason:
+            raise ValueError(f"Unsupported type for ctypes: '{ir_type.name}' uses {reason}")
+        if ir_type.kind == TypeKind.PRIMITIVE:
+            return self.CTYPES_MAP[ir_type.name]
+        return "ctypes.c_void_p"

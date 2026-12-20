@@ -8,6 +8,7 @@ from typing import Any
 from polyglot_ffi.generators.c_stubs_gen import CStubGenerator
 from polyglot_ffi.generators.ctypes_gen import CtypesGenerator
 from polyglot_ffi.generators.dune_gen import DuneGenerator
+from polyglot_ffi.generators.marshal import check_module
 from polyglot_ffi.generators.python_gen import PythonGenerator
 from polyglot_ffi.parsers.ocaml import parse_mli_file
 from polyglot_ffi.utils.naming import sanitize_module_name
@@ -117,6 +118,9 @@ def generate_bindings(
             print(
                 f"  - {func.name}: {' -> '.join(str(p.type) for p in func.params)} -> {func.return_type}"  # noqa: E501
             )
+
+    # Reject types that cannot be marshaled before anything is written
+    check_module(ir_module)
 
     # Create output directory
     output_exists = output_path.exists()

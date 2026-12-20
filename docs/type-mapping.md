@@ -8,86 +8,93 @@ Complete guide to type mappings across languages in Polyglot FFI.
 
 | Type Category | Status | Notes |
 |---------------|--------|-------|
-| **Primitives** | Fully Supported | `string`, `int`, `float`, `bool`, `unit` |
-| **Option Types** | Fully Supported | `'a option` → `Optional[T]`, `Option<T>` |
-| **List Types** | Fully Supported | `'a list` → `List[T]`, `Vec<T>` |
-| **Tuple Types** | Fully Supported | `'a * 'b` → `Tuple[T1, T2]`, `(T1, T2)` |
-| **Record Types** | Partial Support | Parsed, basic generation implemented |
-| **Variant Types** | Partial Support | Parsed, basic generation implemented |
-| **Type Variables** | Supported | Generic/polymorphic types |
+| **Primitives** | Supported | `string`, `int`, `float`, `bool`, `unit` |
+| **Option Types** | Supported | `'a option` → `Optional[T]`, as parameters and results |
+| **List Types** | Supported | `'a list` → `List[T]`, as parameters and results |
+| **Tuple Types** | Supported | `'a * 'b` → `Tuple[T1, T2]`, as parameters and results |
+| **Nested containers** | Supported | Any nesting of option, list and tuple, to any depth |
+| **Record and Variant Types** | Opaque handles | Passed through as a handle; fields are not converted |
+| **Type Variables** | Not supported | Rejected at generation time |
+| **Function Types** | Not supported | Rejected by the parser |
 
-**Legend:**
-- Fully Supported - Production ready, tested, documented
-- Partial Support - Basic functionality works, advanced features in progress
+Option, list and tuple are converted by one recursive scheme, so a shape such as
+`(string * int list) option list` works the same way as `int list`. A type that
+cannot be converted stops `polyglot-ffi generate` with an error that names the
+function, before any file is written.
 
-## Primitive Types 
+## Primitive Types
 
-| OCaml | IR | C | Python | Rust | Notes |
-|-------|-------|-------|--------|------|-------|
-| `string` | `STRING` | `char*` | `str` | `String` | UTF-8 encoded |
-| `int` | `INT` | `int` | `int` | `i64` | 31/63-bit on OCaml |
-| `float` | `FLOAT` | `double` | `float` | `f64` | IEEE 754 |
-| `bool` | `BOOL` | `int` | `bool` | `bool` | 0=false, 1=true |
-| `unit` | `UNIT` | `void` | `None` | `()` | No value |
+| OCaml | IR | C (top level) | Python | Notes |
+|-------|-------|-------|--------|-------|
+| `string` | `STRING` | `void*` (`polyglot_string*`) | `str` | UTF-8; length-prefixed, so NUL bytes are preserved |
+| `int` | `INT` | `int64_t` | `int` | Full 63-bit OCaml range; larger Python ints raise `OverflowError` |
+| `float` | `FLOAT` | `double` | `float` | IEEE 754 |
+| `bool` | `BOOL` | `int` | `bool` | 0=false, 1=true |
+| `unit` | `UNIT` | `void` | `None` | Not part of the C or Python signature |
 
-## Conversion Details
+## C Representation
 
-### String
+Every value crosses the C boundary in one layout, declared in the generated
+`<module>_stubs.h`:
 
-**OCaml → C:**
 ```c
-ml_string = caml_copy_string(c_string);
+typedef union { int64_t i; double d; void* p; } polyglot_slot;
+typedef struct { int64_t len; char data[]; } polyglot_string;
+typedef struct { int64_t len; polyglot_slot items[]; } polyglot_list;
 ```
 
-**C → OCaml:**
+A slot holds one value:
+
+| OCaml type | Slot field | Contents |
+|------------|-----------|----------|
+| `int`, `bool`, `unit` | `i` | The value (`unit` is 0) |
+| `float` | `d` | The value |
+| `string` | `p` | `polyglot_string*` |
+| `'a option` | `p` | `NULL` for `None`, else a pointer to one slot holding the value |
+| `'a list` | `p` | `polyglot_list*` |
+| `'a * 'b * ...` | `p` | An array with one slot per element |
+| record, variant, other named type | `p` | Opaque handle to the OCaml value |
+
+At the top level of a function, `int`, `float` and `bool` are passed as native C
+values and everything else as the pointer a slot would hold:
+
 ```c
-char* c_string = strdup(String_val(ml_string));
+/* val lookup : string -> (int * string) list option */
+void* ml_lookup(void* input);
 ```
 
-**Python:**
-```python
-# Python → C
-c_bytes = py_string.encode('utf-8')
+### Ownership
 
-# C → Python
-py_string = c_bytes.decode('utf-8')
-```
+- **Arguments** are built and owned by the caller (the Python wrapper) and only
+  read by the C stub.
+- **Results** are allocated with `malloc`. Each distinct return type has one
+  release function, `polyglot_free_<type>`, which frees the whole value. The
+  Python wrapper copies the result into Python objects and then calls it, so
+  callers of the Python API never manage memory.
 
-### Integer
-
-**OCaml → C:**
 ```c
-ml_int = Val_int(c_int);
+void polyglot_free_opt_list_tup2_int_string(void* ptr);
 ```
 
-**C → OCaml:**
+### Conversions
+
 ```c
-int c_int = Int_val(ml_int);
+/* C -> OCaml */
+Val_long(x)                                   /* int    */
+caml_copy_double(x)                           /* float  */
+Val_bool(x != 0)                              /* bool   */
+caml_alloc_initialized_string(len, data)      /* string */
+
+/* OCaml -> C */
+Long_val(v)                                   /* int    */
+Double_val(v)                                 /* float  */
+Bool_val(v)                                   /* bool   */
+memcpy(str->data, String_val(v), len)         /* string, with caml_string_length */
 ```
 
-### Float
-
-**OCaml → C:**
-```c
-ml_float = caml_copy_double(c_double);
-```
-
-**C → OCaml:**
-```c
-double c_double = Double_val(ml_float);
-```
-
-### Boolean
-
-**OCaml → C:**
-```c
-ml_bool = Val_bool(c_bool);
-```
-
-**C → OCaml:**
-```c
-int c_bool = Bool_val(ml_bool);
-```
+The Python wrapper validates arguments before the call: a value of the wrong
+type, an `int` outside the OCaml range, or a tuple of the wrong length raises
+the module's error class instead of reaching OCaml.
 
 ## Complex Types 
 
@@ -105,7 +112,7 @@ val parse : string -> int option
 |----------|------|----------------|
 | OCaml | `'a option` | `Some x` or `None` |
 | IR | `OPTION` | `IRType(kind=OPTION, params=[...])` |
-| C | `void*` | Opaque pointer (GC-safe) |
+| C | `void*` | `NULL` for `None`, else a pointer to one slot |
 | Python | `Optional[T]` | `value` or `None` |
 | Rust | `Option<T>` | `Some(value)` or `None` |
 
@@ -122,7 +129,7 @@ if user is not None:
 **OCaml:**
 ```ocaml
 val get_all : unit -> string list
-val filter : (int -> bool) -> int list -> int list
+val evens : int list -> int list
 ```
 
 **Type Mappings:**
@@ -131,7 +138,7 @@ val filter : (int -> bool) -> int list -> int list
 |----------|------|----------------|
 | OCaml | `'a list` | `[x; y; z]` |
 | IR | `LIST` | `IRType(kind=LIST, params=[...])` |
-| C | `void*` | Opaque OCaml list pointer |
+| C | `void*` | `polyglot_list*`: a length followed by one slot per element |
 | Python | `List[T]` | `[x, y, z]` |
 | Rust | `Vec<T>` | `vec![x, y, z]` |
 
@@ -157,7 +164,7 @@ val triple : unit -> int * string * float
 |----------|------|----------------|
 | OCaml | `'a * 'b` | `(x, y)` |
 | IR | `TUPLE` | `IRType(kind=TUPLE, params=[...])` |
-| C | `void*` | Opaque tuple pointer |
+| C | `void*` | Array with one slot per element |
 | Python | `Tuple[T1, T2]` | `(x, y)` |
 | Rust | `(T1, T2)` | `(x, y)` |
 
@@ -188,7 +195,7 @@ val get_name : user -> string
 |----------|------|----------------|
 | OCaml | `type t = { ... }` | Record with fields |
 | IR | `RECORD` | `IRTypeDefinition(kind=RECORD, fields={...})` |
-| C | `void*` | Opaque record pointer |
+| C | `void*` | Opaque handle to the OCaml value |
 | Python | `class User` | Python class |
 | Rust | `struct User` | Rust struct |
 
@@ -218,7 +225,7 @@ val check : user -> status
 |----------|------|----------------|
 | OCaml | `type t = A \| B of 'a` | Sum type with constructors |
 | IR | `VARIANT` | `IRTypeDefinition(kind=VARIANT, variants={...})` |
-| C | `void*` | Opaque variant pointer |
+| C | `void*` | Opaque handle to the OCaml value |
 | Python | `class Result` | Python class (enum-like) |
 | Rust | `enum Result` | Rust enum |
 
@@ -231,21 +238,14 @@ result = process("input")  # Returns Result
 
 ### Type Variables (Polymorphic Types)
 
-**OCaml:**
 ```ocaml
 val identity : 'a -> 'a
-val map : ('a -> 'b) -> 'a list -> 'b list
 ```
 
-**Type Mappings:**
-
-| Language | Type | Representation |
-|----------|------|----------------|
-| OCaml | `'a`, `'b` | Type variables |
-| IR | `PRIMITIVE` | `IRType(kind=PRIMITIVE, name="'a")` |
-| C | `void*` | Generic pointer |
-| Python | `Any` | `typing.Any` |
-| Rust | `T`, `U` | Generic type parameters |
+Polymorphic functions are not supported: the C stub would not know how to
+convert a value whose type is unknown. `polyglot-ffi generate` reports the
+function and stops. Declare a monomorphic version instead, for example
+`val identity_int : int -> int`.
 
 ### Complex Combinations
 
@@ -270,8 +270,8 @@ def process(pairs: List[Tuple[int, str]]) -> Optional[List[str]]: ...
 | OCaml Type | IR Kind | C Type | Python Type | Rust Type |
 |------------|---------|--------|-------------|-----------|
 | **Primitives** |
-| `string` | `PRIMITIVE` | `char*` | `str` | `String` |
-| `int` | `PRIMITIVE` | `int` | `int` | `i64` |
+| `string` | `PRIMITIVE` | `void*` | `str` | `String` |
+| `int` | `PRIMITIVE` | `int64_t` | `int` | `i64` |
 | `float` | `PRIMITIVE` | `double` | `float` | `f64` |
 | `bool` | `PRIMITIVE` | `int` | `bool` | `bool` |
 | `unit` | `PRIMITIVE` | `void` | `None` | `()` |
@@ -282,7 +282,8 @@ def process(pairs: List[Tuple[int, str]]) -> Optional[List[str]]: ...
 | **Custom** |
 | `type t = {...}` | `RECORD` | `void*` | `T` (class) | `struct T` |
 | `type t = A \| B` | `VARIANT` | `void*` | `T` (class) | `enum T` |
-| `'a` | `PRIMITIVE` | `void*` | `Any` | `T` |
 | **Combined** |
 | `int list option` | nested | `void*` | `Optional[List[int]]` | `Option<Vec<i64>>` |
 | `(int * string) list` | nested | `void*` | `List[Tuple[int, str]]` | `Vec<(i64, String)>` |
+| `int list list` | nested | `void*` | `List[List[int]]` | `Vec<Vec<i64>>` |
+| `(string * int list) option list` | nested | `void*` | `List[Optional[Tuple[str, List[int]]]]` | `Vec<Option<(String, Vec<i64>)>>` |
