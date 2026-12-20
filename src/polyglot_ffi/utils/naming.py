@@ -2,6 +2,8 @@
 Naming utilities for sanitizing identifiers across different systems.
 """
 
+import keyword
+
 
 def sanitize_for_dune(name: str) -> str:
     """
@@ -60,6 +62,38 @@ def sanitize_for_c(name: str) -> str:
         'my_crypto_lib'
     """
     return name.replace("-", "_")
+
+
+# Names a parameter of a generated function must not have: keywords of the
+# target languages, and names the generated C and Python code use themselves.
+_C_KEYWORDS = frozenset("""
+    auto break case char const continue default do double else enum extern
+    float for goto if inline int long register restrict return short signed
+    sizeof static struct switch typedef union unsigned void volatile while
+    bool true false value result closure ml_args ml_result
+""".split())
+_PYTHON_RESERVED = frozenset(keyword.kwlist) | {"keep", "result", "e"}
+
+
+def safe_parameter_name(name: str) -> str:
+    """
+    Turn an OCaml label into a parameter name valid in C and Python.
+
+    A prime becomes "_prime", and a name that is a keyword in either language,
+    or that the generated code uses itself, gets a trailing underscore. A
+    leading underscore is dropped, so the name cannot clash with the private
+    names of the generated Python module.
+
+    Example:
+        >>> safe_parameter_name("from")
+        'from_'
+        >>> safe_parameter_name("x'")
+        'x_prime'
+    """
+    name = name.replace("'", "_prime").lstrip("_") or "arg"
+    if name in _C_KEYWORDS or name in _PYTHON_RESERVED:
+        name += "_"
+    return name
 
 
 def sanitize_module_name(name: str) -> str:

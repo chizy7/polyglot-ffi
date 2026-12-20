@@ -436,7 +436,7 @@ val f : t -> u -> v -> w
         assert func.params[0].type == expected
         assert func.return_type == ir_list(expected)
 
-    @pytest.mark.parametrize("name", ["int63", "uint", "array", "result", "str"])
+    @pytest.mark.parametrize("name", ["int63", "uint", "array", "result", "str", "option"])
     def test_undeclared_names_are_rejected(self, name):
         with pytest.raises(ParseError, match=f"Unknown type: '{name}'"):
             self.parse(f"val f : int -> {name}\n")
@@ -451,3 +451,416 @@ val f : t -> u -> v -> w
 
         assert [func.name for func in module.functions] == ["g", "f"]
         assert module.functions[1].params[0].type == STRING
+
+
+def parse(content: str):
+    return OCamlParser(content).parse()
+
+
+def signatures(module) -> list[str]:
+    """Each function as "name(param:type, ...) -> type", for compact assertions."""
+    return [
+        f"{f.name}({', '.join(f'{p.name}:{p.type}' for p in f.params)}) -> {f.return_type}"
+        for f in module.functions
+    ]
+
+
+class TestDeclarationLayout:
+    """A declaration is the same however it is laid out (#66)."""
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "val f : int -> string -> bool",
+            "val f :\n  int ->\n  string ->\n  bool\n",
+            "val f : int\n  -> string\n  -> bool\n",
+            "val f\n  : int\n  -> string\n\n  -> bool\n",
+            "val\tf\t:\tint -> string -> bool",
+            "   val   f:int->string->bool   ",
+            "val f : int ->\r\n  string -> bool\r\n",
+        ],
+    )
+    def test_function_layouts(self, content):
+        assert signatures(parse(content)) == ["f(input:int, arg1:string) -> bool"]
+
+    def test_several_declarations_on_one_line(self):
+        module = parse("val f : int -> int val g : string -> string type t val h : t -> t")
+
+        assert [f.name for f in module.functions] == ["f", "g", "h"]
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "type user = { name : string; age : int }",
+            "type user = {\n  name : string;\n  age : int;\n}\n",
+            "type user =\n  { name : string\n  ; age : int\n  }\n",
+            "type user = {name:string;age:int}",
+        ],
+    )
+    def test_record_layouts(self, content):
+        typedef = parse(content).type_definitions[0]
+
+        assert typedef.kind == TypeKind.RECORD
+        assert typedef.fields == {"name": STRING, "age": INT}
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "type shape = Circle | Square of int",
+            "type shape =\n  | Circle\n  | Square of int\n",
+            "type shape =\n    Circle\n  | Square of int\n",
+            "type shape = | Circle | Square of int",
+        ],
+    )
+    def test_variant_layouts(self, content):
+        typedef = parse(content).type_definitions[0]
+
+        assert typedef.kind == TypeKind.VARIANT
+        assert typedef.variants == {"Circle": None, "Square": INT}
+
+    def test_line_numbers_point_at_the_declaration(self):
+        content = "val ok : int -> int\n\n(* note *)\nval bad :\n  int ->\n  nonsense\n"
+
+        with pytest.raises(ParseError, match="Unknown type: 'nonsense'") as error:
+            parse(content)
+        assert error.value.context.line == 4
+
+
+class TestCommentsAndAttributes:
+    """Nothing inside a comment, attribute or string is a declaration (#67)."""
+
+    def test_commented_out_declarations_are_ignored(self):
+        content = """
+(*
+val hidden : int -> int
+*)
+(* val also_hidden : int -> int *)
+val f : int -> int
+"""
+        assert [f.name for f in parse(content).functions] == ["f"]
+
+    def test_nested_comments_and_strings_in_comments(self):
+        content = """
+(* outer (* inner *) val a : int -> int *)
+(* a string with a comment end "*)" val b : int -> int *)
+(* the character '"' does not open a string *)
+val f : int -> int
+"""
+        assert [f.name for f in parse(content).functions] == ["f"]
+
+    def test_doc_comments_do_not_become_part_of_the_type(self):
+        content = """
+(** Before. *)
+val f : int -> int
+(** After, with a val in it: val g : int -> int *)
+
+val h : int -> (** in the middle *) int
+"""
+        assert signatures(parse(content)) == ["f(input:int) -> int", "h(input:int) -> int"]
+
+    def test_comment_inside_a_record(self):
+        content = "type user = { name : string; (* the name; really *) age : int }"
+
+        assert parse(content).type_definitions[0].fields == {"name": STRING, "age": INT}
+
+    def test_comment_inside_a_variant(self):
+        content = "type t =\n  | A (* first | not a constructor *)\n  | B of int\n"
+
+        assert parse(content).type_definitions[0].variants == {"A": None, "B": INT}
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            'val f : int -> int [@@deprecated "x"]',
+            'val f : int -> int [@@ocaml.deprecated "use [g] instead; val g : int -> int"]',
+            "val f : (int [@untagged]) -> int",
+            '[@@@ocaml.warning "-32"]\nval f : int -> int',
+            "val f : int -> int [@@deriving show { with_path = false }]",
+        ],
+    )
+    def test_attributes_are_ignored(self, content):
+        assert signatures(parse(content)) == ["f(input:int) -> int"]
+
+    def test_unclosed_comment_is_an_error(self):
+        with pytest.raises(ParseError, match="Comment is never closed") as error:
+            parse("val f : int -> int\n(* never closed\nval g : int -> int\n")
+        assert error.value.context.line == 2
+
+    def test_string_literals_do_not_end_early(self):
+        content = 'external f : int -> int = "a\\"b val g : int -> int"\nval h : int -> int\n'
+
+        assert [f.name for f in parse(content).functions] == ["f", "h"]
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            'val f : int -> int [@@deprecated "never closed',
+            "val f : int -> int [@@deprecated",
+            'external f : int -> int = "x',
+        ],
+    )
+    def test_unfinished_attribute_or_string_at_the_end(self, content):
+        assert signatures(parse(content)) == ["f(input:int) -> int"]
+
+    def test_type_without_a_body_after_the_equals_sign(self):
+        with pytest.raises(ParseError, match="Invalid type definition: type t ="):
+            parse("type t =\nval f : int -> int\n")
+
+    def test_positions_are_preserved(self):
+        from polyglot_ffi.parsers.ocaml import strip_comments
+
+        content = 'val f : int (* c\n c *) -> "s" [@a "]"] int\n'
+        cleaned = strip_comments(content)
+
+        assert len(cleaned) == len(content)
+        assert cleaned.count("\n") == content.count("\n")
+        assert cleaned.split() == ["val", "f", ":", "int", "->", '"', '"', "int"]
+
+
+class TestSkippedAndUnsupportedDeclarations:
+    """Nothing is dropped silently, and nothing is taken for what it is not (#70)."""
+
+    def test_nested_module_contents_are_not_hoisted(self):
+        content = """
+module M : sig
+  type t
+  val inner : t -> int
+  module N : sig val deeper : int -> int end
+end
+val outer : int -> int
+"""
+        module = parse(content)
+
+        assert [f.name for f in module.functions] == ["outer"]
+        assert module.warnings == [
+            "line 2: 'module M' is not supported; the declarations inside it are skipped"
+        ]
+
+    def test_module_types_functors_and_constraints(self):
+        content = """
+module type S = sig
+  type t
+  val x : t -> t
+end
+module F (X : S) : S with type t = X.t and type u = int
+type u = int
+val g : u -> u
+"""
+        module = parse(content)
+
+        assert signatures(module) == ["g(input:int) -> int"]
+        assert [w.split(":")[0] for w in module.warnings] == ["line 2", "line 6"]
+        assert "'module type S'" in module.warnings[0]
+        assert "'module F'" in module.warnings[1]
+
+    def test_classes_and_includes_are_reported(self):
+        content = "class c : object method m : int end\ninclude Other\nval g : int -> int\n"
+        module = parse(content)
+
+        assert [f.name for f in module.functions] == ["g"]
+        assert "'class c' is not supported" in module.warnings[0]
+        assert "'include' is not supported" in module.warnings[1]
+
+    def test_exceptions_and_opens_are_skipped_quietly(self):
+        module = parse("open Stdlib\nexception Boom of string\nval g : int -> int\n")
+
+        assert [f.name for f in module.functions] == ["g"]
+        assert module.warnings == []
+
+    def test_external_is_a_function(self):
+        module = parse('external f : int -> string -> int = "c_f" "c_f_native" [@@noalloc]')
+
+        assert signatures(module) == ["f(input:int, arg1:string) -> int"]
+
+    def test_constant_is_skipped_with_a_warning(self):
+        module = parse("val version : string\nval f : int -> int\n")
+
+        assert [f.name for f in module.functions] == ["f"]
+        assert module.warnings == ["line 1: 'version' is a value, not a function; skipped"]
+
+    def test_operator_is_skipped_with_a_warning(self):
+        module = parse("val ( + ) : int -> int -> int\nval (<|>) : int -> int -> int\n")
+
+        assert module.functions == []
+        assert "operator '( + )'" in module.warnings[0]
+        assert "operator '( <|> )'" in module.warnings[1]
+
+    def test_types_joined_by_and(self):
+        content = "type a = A | B\nand b = { x : a }\nand c\nval f : a -> b -> c\n"
+        module = parse(content)
+
+        assert [t.name for t in module.type_definitions] == ["a", "b"]
+        assert signatures(module) == ["f(input:a, arg1:b) -> c"]
+
+    @pytest.mark.parametrize(
+        ("definition", "kind"),
+        [
+            ("type s = A", TypeKind.VARIANT),
+            ("type s = A of int", TypeKind.VARIANT),
+            ("type s = { mutable name : string; age : int }", TypeKind.RECORD),
+            ("type 'a s = { v : 'a }", TypeKind.RECORD),
+            ("type ('a, 'b) s = Left of 'a | Right of 'b", TypeKind.VARIANT),
+            ("type +'a s = Nil | Cons of 'a * 'a s", TypeKind.VARIANT),
+            ("type s = Other.t = { x : int }", TypeKind.RECORD),
+            ("type s = private A | B", TypeKind.VARIANT),
+            ("type s = A : int -> s | B : s", TypeKind.VARIANT),
+            ("type s = A of { x : int; y : int } | B", TypeKind.VARIANT),
+            ("type s = { f : int -> int; g : 'a. 'a -> 'a }", TypeKind.RECORD),
+        ],
+    )
+    def test_type_definitions_that_were_rejected(self, definition, kind):
+        module = parse(f"{definition}\nval f : int -> int\n")
+
+        assert [(t.name, t.kind) for t in module.type_definitions] == [("s", kind)]
+
+    @pytest.mark.parametrize(
+        "definition",
+        [
+            "type s",
+            "type s = [ `Red | `Blue ]",
+            "type s = [> `Red | `Blue of int ]",
+            "type s = < m : int; .. >",
+            "type s = ..",
+            "type s = private int",
+            "type 'a s = 'a list",
+            "type s = int -> int",
+            "type s = Foo.t",
+            "type s = (module Printable)",
+            "type s = int constraint s = int",
+        ],
+    )
+    def test_types_without_a_definition_are_usable(self, definition):
+        """The type has no fields or constructors to describe, but it can be referred to."""
+        module = parse(f"{definition}\nval f : s -> int\n")
+
+        assert module.type_definitions == []
+        assert len(module.functions) == 1
+
+    def test_private_alias_is_resolved(self):
+        assert signatures(parse("type t = private int\nval f : t -> t\n")) == [
+            "f(input:int) -> int"
+        ]
+
+    def test_type_extension_is_an_error(self):
+        with pytest.raises(ParseError, match="Invalid type definition: type t \\+= A"):
+            parse("type t += A\n")
+
+    def test_invalid_declaration_is_still_an_error(self):
+        with pytest.raises(ParseError, match="Invalid function signature: val Bad : int"):
+            parse("val Bad : int -> int\n")
+        with pytest.raises(ParseError, match="Invalid record field"):
+            parse("type t = { Bad : int }\n")
+        with pytest.raises(ParseError, match="Invalid variant: 'b'"):
+            parse("type t = A | b\n")
+
+
+class TestNamesAndArguments:
+    """Primes, labels and optional arguments (#70)."""
+
+    def test_prime_in_a_name(self):
+        func = parse("val f' : int -> int\n").functions[0]
+
+        assert (func.name, func.ocaml_name) == ("f_prime", "f'")
+
+    def test_prime_does_not_take_another_functions_name(self):
+        module = parse("val f' : int -> int\nval f_prime : int -> int\n")
+
+        assert [(f.name, f.ocaml_name) for f in module.functions] == [
+            ("f_prime_", "f'"),
+            ("f_prime", "f_prime"),
+        ]
+
+    def test_labels_name_the_parameters(self):
+        module = parse("val f : x:int -> y:string -> bool -> last:float -> int\n")
+
+        assert signatures(module) == ["f(x:int, y:string, arg2:bool, last:float) -> int"]
+
+    def test_optional_argument_is_an_option(self):
+        module = parse("val f : ?x:int -> ?name:string list -> unit -> int\n")
+
+        assert signatures(module) == ["f(x:int option, name:string list option, arg2:unit) -> int"]
+
+    def test_labels_with_spaces_and_tuples(self):
+        module = parse("val f : pair : (int * string) -> items:int list -> int\n")
+
+        assert signatures(module) == ["f(pair:(int * string), items:int list) -> int"]
+
+    def test_labels_that_cannot_be_parameter_names(self):
+        module = parse("val f : from:int -> int:int -> keep:int -> _x:int -> x':int -> int\n")
+
+        assert [p.name for p in module.functions[0].params] == [
+            "from_",
+            "int_",
+            "keep_",
+            "x",
+            "x_prime",
+        ]
+
+    def test_repeated_parameter_names_are_made_unique(self):
+        module = parse("val f : int -> input:int -> arg2:int -> int -> x:int -> _x:int -> int\n")
+
+        assert [p.name for p in module.functions[0].params] == [
+            "input",
+            "input_",
+            "arg2",
+            "arg3",
+            "x",
+            "x_",
+        ]
+
+    @pytest.mark.parametrize("variable", ["'key", "'a1", "'A", "'_weak1", "'a'"])
+    def test_type_variable_names(self, variable):
+        func = parse(f"val id : {variable} -> {variable} list\n").functions[0]
+
+        assert func.params[0].type == ir_primitive(variable)
+
+
+class TestOpaqueTypes:
+    """Types that cannot be converted are passed as named, opaque values."""
+
+    @pytest.mark.parametrize(
+        ("type_str", "name"),
+        [
+            ("int array", "array"),
+            ("string ref", "ref"),
+            ("(int, string) result", "result"),
+            ("int Lazy.t", "Lazy.t"),
+            ("(string, int) Hashtbl.t", "Hashtbl.t"),
+            ("Buffer.t", "Buffer.t"),
+            ("Stdlib.Buffer.t", "Stdlib.Buffer.t"),
+            ("exn", "exn"),
+            ("int tree", "tree"),
+            ("(int, string list) both", "both"),
+        ],
+    )
+    def test_opaque_type(self, type_str, name):
+        content = f"type 'a tree\ntype ('a, 'b) both\nval f : {type_str} -> {type_str} option\n"
+        func = parse(content).functions[0]
+
+        assert (func.params[0].type.kind, func.params[0].type.name) == (TypeKind.CUSTOM, name)
+        assert func.return_type == ir_option(func.params[0].type)
+
+    @pytest.mark.parametrize(
+        ("type_str", "expected"),
+        [
+            ("String.t", STRING),
+            ("Int.t", INT),
+            ("Bytes.t", ir_primitive("bytes")),
+            ("Int64.t", ir_primitive("int64")),
+            ("int List.t", ir_list(INT)),
+            ("string Option.t", ir_option(STRING)),
+            ("String.t list option", ir_option(ir_list(STRING))),
+        ],
+    )
+    def test_standard_library_names(self, type_str, expected):
+        assert parse(f"val f : {type_str} -> int\n").functions[0].params[0].type == expected
+
+    def test_alias_of_an_opaque_type_keeps_its_own_name(self):
+        func = parse("type table = (string, int) Hashtbl.t\nval f : table -> int\n").functions[0]
+
+        assert func.params[0].type.name == "table"
+
+    @pytest.mark.parametrize("type_str", ["int unknown", "(int, string) unknown", "int int"])
+    def test_unknown_constructor_is_rejected(self, type_str):
+        with pytest.raises(ParseError):
+            parse(f"val f : {type_str} -> int\n")

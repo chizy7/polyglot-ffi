@@ -163,8 +163,46 @@ An alias is replaced by the type it stands for. An alias of a type that cannot
 be converted (`type table = (string, int) Hashtbl.t`, `type t = Foo.t`) and an
 abstract type (`type session`) are passed as opaque handles, like records.
 
-Every type a signature mentions must be built in or declared in the same
+The standard library's names for the built-in types are understood: `String.t`
+is `string`, `Int64.t` is `int64`, `int List.t` is `int list`, and so on.
+
+### Opaque Types
+
+Any type that cannot be converted is passed as a handle, so a function that
+uses one can still be bound:
+
+| In a signature | Python class |
+|----------------|--------------|
+| `int array`, `string ref`, `(int, string) result`, `exn` | `Array`, `Ref`, `Result`, `Exn` |
+| A type from another module: `Buffer.t`, `(string, int) Hashtbl.t` | `Buffer_t`, `Hashtbl_t` |
+| A type with parameters declared in the file: `int tree` | `Tree` |
+| Polymorphic variants, objects, extensible types, given a name with `type` | the type's name |
+
+The arguments of the type are not checked on the Python side: an `int array`
+and a `string array` are both `Array`.
+
+Every other name a signature mentions must be built in or declared in the same
 `.mli`; anything else is reported as `Unknown type`.
+
+### Labelled and Optional Arguments
+
+```ocaml
+val resize : width:int -> height:int -> image -> image
+val connect : ?port:int -> string -> connection
+```
+
+```python
+resize(width=800, height=600, arg2=img)
+connect(None, "localhost")        # port: Optional[int]
+```
+
+A label becomes the name of the Python parameter. An optional argument is
+passed as an option, so its Python type is `Optional[T]`; it has no default
+and must be given, as `None` to use the OCaml default. Arguments are passed in
+the order they are declared, so the order in the `.mli` must be the order in
+the `.ml`. Parameters without a label are called `input`, `arg1`, `arg2`, ...
+by position. A label that is a keyword in C or Python gets a trailing
+underscore (`from` becomes `from_`).
 
 ### Names
 
@@ -180,7 +218,25 @@ Other builtins can be reused freely: a function called `range` or `len` is
 generated as `range` and `len`. The C symbol is always `ml_<name>`, and the
 library's own exported functions all start with `polyglot_`, so the two cannot
 clash. If a value is declared more than once, the last declaration is used, as
-in OCaml.
+in OCaml. A prime is written out: `val f'` is called as `f_prime`.
+
+### What Is Not Bound
+
+The parser reads `val`, `external` and `type` declarations at the top level of
+the file, however they are laid out, and ignores comments and attributes. The
+following are skipped; `polyglot-ffi generate` prints a warning with the line
+number for each one that could have been expected to produce a binding:
+
+| Declaration | Result |
+|-------------|--------|
+| `module M : sig ... end`, `module type`, functors, `class` | Warning; nothing inside is bound |
+| `include M` | Warning |
+| A constant: `val version : string` | Warning (only functions can be called) |
+| An operator: `val ( + ) : ...` | Warning |
+| `exception`, `open` | Ignored |
+
+A file in which nothing can be bound produces a warning rather than silently
+generating empty bindings.
 
 ## Complex Types 
 

@@ -117,3 +117,53 @@ def test_generate_rejects_types_it_cannot_marshal(tmp_path, monkeypatch):
     assert "type variable 'a" in result.output
     assert "Suggestions:" in result.output
     assert not Path("generated").exists()
+
+
+def test_generate_reports_what_it_skipped(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("example.mli").write_text(
+        "module M : sig\n  val inner : int -> int\nend\n"
+        "val version : string\n"
+        "val ok : int -> int\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(cli, ["generate", "example.mli"])
+
+    assert result.exit_code == 0, result.output
+    assert "Generated 1 function(s)" in result.output
+    assert "Warning: line 1: 'module M' is not supported" in result.output
+    assert "Warning: line 4: 'version' is a value, not a function; skipped" in result.output
+    assert "def inner" not in Path("generated/example_py.py").read_text(encoding="utf-8")
+
+
+def test_generate_warns_when_nothing_can_be_bound(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("example.mli").write_text("(* val f : int -> int *)\ntype t = A | B\n", encoding="utf-8")
+    result = runner.invoke(cli, ["generate", "example.mli"])
+
+    assert result.exit_code == 0, result.output
+    assert "Generated 0 function(s)" in result.output
+    assert "Warning: no functions found" in result.output
+
+
+def test_verbose_generation_prints_warnings(tmp_path, capsys):
+    from polyglot_ffi.commands.generate import generate_bindings
+
+    source = tmp_path / "example.mli"
+    source.write_text("val version : string\n", encoding="utf-8")
+    result = generate_bindings(
+        source_file=str(source),
+        output_dir=str(tmp_path / "out"),
+        module_name="example",
+        target_langs=["python"],
+        dry_run=True,
+        force=False,
+        verbose=True,
+    )
+
+    output = capsys.readouterr().out
+    assert "Warning: line 1: 'version' is a value, not a function; skipped" in output
+    assert "Warning: no functions found" in output
+    assert len(result["warnings"]) == 2

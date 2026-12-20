@@ -93,6 +93,9 @@ class IRFunction:
         return_type: Return type
         doc: Documentation string
         is_async: Whether function is async/concurrent
+        ocaml_name: The name in the OCaml source, when it is not a valid
+            identifier in the target languages (f' is bound as f_prime).
+            Defaults to name.
     """
 
     name: str
@@ -100,6 +103,11 @@ class IRFunction:
     return_type: IRType
     doc: str = ""
     is_async: bool = False
+    ocaml_name: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.ocaml_name:
+            self.ocaml_name = self.name
 
     def __str__(self) -> str:
         params_str = ", ".join(str(p) for p in self.params)
@@ -162,6 +170,8 @@ class IRModule:
     functions: list[IRFunction] = field(default_factory=list)
     type_definitions: list[IRTypeDefinition] = field(default_factory=list)
     doc: str = ""
+    # Declarations the parser recognised but skipped, each as "line N: reason"
+    warnings: list[str] = field(default_factory=list)
 
     def __str__(self) -> str:
         return f"Module {self.name} ({len(self.functions)} functions, {len(self.type_definitions)} types)"  # noqa: E501
