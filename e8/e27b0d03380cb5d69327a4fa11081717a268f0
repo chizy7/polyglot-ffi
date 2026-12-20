@@ -1,0 +1,127 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_3917ee488d6e28 20,32-36
+docs/faq.md
+  s_1b84d8749be223::t_ec8c81f4ea76b3 160-162
+  s_1b84d8749be223::t_3917ee488d6e28 168-169,171-175,178-184
+docs/type-mapping.md
+  s_1b84d8749be223::t_3917ee488d6e28 16,56,79-105,225-226,235-236,239-244,262-263,269-271
+src/polyglot_ffi/generators/c_stubs_gen.py
+  s_1b84d8749be223::t_f4b8e747531168 15,19-87,89-101,103-117,119,150-152,156-157,171-172,232-244,287-293,295,297,301-311,322-331,335-349,365,383,421,436
+  s_1b84d8749be223::t_8e63df4ea4e2a7 16,118
+  s_1b84d8749be223::t_cba3987451522e 17-18,88,102
+src/polyglot_ffi/generators/dune_gen.py
+  s_1b84d8749be223::t_f4b8e747531168 87,89
+src/polyglot_ffi/generators/marshal.py
+  s_1b84d8749be223::t_cba3987451522e 14-15,22-24,121-136,147
+src/polyglot_ffi/generators/python_gen.py
+  s_1b84d8749be223::t_cba3987451522e 47-91,113-118,165,253-260,269-277,336,343,345-346,362-363
+tests/integration/test_runtime_marshaling.py
+  s_1b84d8749be223::t_d5c97c0a66d1ed 20-36,77-96,136-147,258-263,266-267,282-292,377-468,486-490
+  s_1b84d8749be223::t_b3967113f38299 264-265
+tests/unit/test_generators.py
+  s_1b84d8749be223::t_9e96f4c5ebdd58 174-175,199,350-351,407-408,411-412
+tests/unit/test_memory_management.py
+  s_1b84d8749be223::t_9e96f4c5ebdd58 9-10,31-33,76-78,80-81,85-100,141,161,203,216,230,252-260,262-361,363
+  s_1b84d8749be223::t_b7de3cda30ab61 261,362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "e8e27b0d03380cb5d69327a4fa11081717a268f0",
+  "branch": "fix/runtime-safety",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:7baae202251ecef280a7ce186e7e004ac0cdcbe12735cae39d10acc5246e7fa4",
+      "total_additions": 669,
+      "total_deletions": 92,
+      "accepted_lines": 659,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:7baae202251ecef280a7ce186e7e004ac0cdcbe12735cae39d10acc5246e7fa4",
+      "stats": {
+        "total_additions": 669,
+        "total_deletions": 92,
+        "accepted_lines": 659,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 6,
+            "total_deletions": 0,
+            "accepted_lines": 6,
+            "overriden_lines": 0
+          },
+          "docs/faq.md": {
+            "total_additions": 18,
+            "total_deletions": 6,
+            "accepted_lines": 17,
+            "overriden_lines": 0
+          },
+          "docs/type-mapping.md": {
+            "total_additions": 44,
+            "total_deletions": 9,
+            "accepted_lines": 44,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/c_stubs_gen.py": {
+            "total_additions": 178,
+            "total_deletions": 42,
+            "accepted_lines": 174,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/dune_gen.py": {
+            "total_additions": 2,
+            "total_deletions": 2,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/marshal.py": {
+            "total_additions": 22,
+            "total_deletions": 3,
+            "accepted_lines": 22,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/python_gen.py": {
+            "total_additions": 75,
+            "total_deletions": 7,
+            "accepted_lines": 75,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_runtime_marshaling.py": {
+            "total_additions": 169,
+            "total_deletions": 2,
+            "accepted_lines": 167,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_generators.py": {
+            "total_additions": 9,
+            "total_deletions": 8,
+            "accepted_lines": 9,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_memory_management.py": {
+            "total_additions": 146,
+            "total_deletions": 13,
+            "accepted_lines": 143,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"e8e27b0d03380cb5d69327a4fa11081717a268f0","tree":"41643ac1c57994404833ddfd6abda502b3a913e9","files":{"CHANGELOG.md":"5df2192f4b917d76d568969cfd615db5837cf0c7","docs/faq.md":"02e141c993e3a7ebd8a5e8390b1401e80599c75a","docs/type-mapping.md":"1929fc52c54d9cc22edc4940dcbb13ba8a2fe0b9","src/polyglot_ffi/generators/c_stubs_gen.py":"da92957e8988a08e968f5e23477c2310f821cea1","src/polyglot_ffi/generators/dune_gen.py":"b5635a4121e4f9e03da0a5193dbfcdcf52c12d46","src/polyglot_ffi/generators/marshal.py":"221b9f59f951e5b01e11bb7a1786bff9e976fb28","src/polyglot_ffi/generators/python_gen.py":"d8701a97021b48963d078211271029130fa93e33","tests/integration/test_runtime_marshaling.py":"d24be7bca40103889d8a9bf5a0791a94889769b7","tests/unit/test_generators.py":"d858ec05d018dbd08732dbd329cd87e440fc3ca1","tests/unit/test_memory_management.py":"de6400397c4323c4db0cb59e1b40f05a55b2cc04"},"digest":"d9bef1c5fa4d58e18a063000497c429fd8e319cba68aac3b4570dc8634acb7da"}
+}
