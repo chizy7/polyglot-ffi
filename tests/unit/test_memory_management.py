@@ -6,6 +6,8 @@ stub and released by the Python wrapper with the free function that matches
 the return type. Values passed in are owned by Python for the whole call.
 """
 
+import re
+
 import pytest
 
 from polyglot_ffi.generators.c_stubs_gen import CStubGenerator
@@ -25,6 +27,9 @@ from polyglot_ffi.ir.types import (
     ir_option,
     ir_tuple,
 )
+
+# A release function for a converted result, as opposed to polyglot_free_error
+FREE_FUNCTION = re.compile(r"polyglot_free_(?!error)")
 
 
 def module_returning(return_type: IRType, name: str = "f") -> IRModule:
@@ -68,15 +73,31 @@ class TestCStubMemoryCleanup:
         module = module_returning(return_type)
 
         stubs = gen.generate_stubs(module, "test")
-        assert "malloc" not in stubs
-        assert "polyglot_free_" not in stubs
-        assert "polyglot_free_" not in gen.generate_header(module, "test")
+        assert "malloc" not in stubs[stubs.index("ml_f_impl(") :]
+        assert not FREE_FUNCTION.search(stubs)
+        assert not FREE_FUNCTION.search(gen.generate_header(module, "test"))
 
-    def test_handles_are_not_freed(self):
+    def test_handles_are_rooted_and_released_separately(self):
+        """A handle is a registered GC root, released on its own, not with a free function."""
         gen = CStubGenerator()
         module = module_returning(IRType(kind=TypeKind.CUSTOM, name="user"))
 
-        assert "polyglot_free_" not in gen.generate_stubs(module, "test")
+        stubs = gen.generate_stubs(module, "test")
+        assert not FREE_FUNCTION.search(stubs)
+        assert "void* result = pg_handle_new(ml_result);" in stubs
+        assert "caml_register_generational_global_root(box);" in stubs
+        assert "caml_remove_generational_global_root((value*)handle);" in stubs
+        assert "void polyglot_release_handle(void* handle);" in gen.generate_header(module, "test")
+
+    def test_freeing_a_result_leaves_its_handles_alive(self):
+        gen = CStubGenerator()
+        user = IRType(kind=TypeKind.CUSTOM, name="user")
+        stubs = gen.generate_stubs(module_returning(ir_list(user)), "test")
+
+        free_list = stubs[stubs.index("static void pg_free_list_handle") :]
+        free_list = free_list[: free_list.index("}\n\n") + 1]
+        assert "release" not in free_list
+        assert "free(s.p);" in free_list
 
     def test_one_free_function_per_distinct_type(self):
         gen = CStubGenerator()
@@ -117,7 +138,7 @@ class TestCStubMemoryCleanup:
 
         assert "caml_string_length(v)" in stubs
         assert "memcpy(str->data, String_val(v), len);" in stubs
-        assert "strdup" not in stubs
+        assert "strdup(String_val" not in stubs
 
 
 class TestPythonGeneratorMemoryCleanup:
@@ -137,7 +158,7 @@ class TestPythonGeneratorMemoryCleanup:
     def test_scalar_results_are_not_freed(self, return_type):
         wrapper = PythonGenerator().generate(module_returning(return_type), "test")
 
-        assert "polyglot_free_" not in wrapper
+        assert not FREE_FUNCTION.search(wrapper)
 
     def test_argument_buffers_are_kept_alive_for_the_call(self):
         wrapper = PythonGenerator().generate(module_taking(ir_list(STRING)), "test")
@@ -179,7 +200,7 @@ class TestGcSafety:
 
         stubs = CStubGenerator().generate_stubs(module, "test")
         assert stubs.count("static value pg_in_list_int(polyglot_slot s) {") == 1
-        wrapper = stubs[stubs.index("ml_zip(") :]
+        wrapper = stubs[stubs.index("ml_zip_impl(") :]
         assert wrapper.count("CAMLlocal") == 2  # ml_result and ml_args
 
     def test_arguments_are_rooted_in_one_array(self):
@@ -192,7 +213,7 @@ class TestGcSafety:
 
         stubs = CStubGenerator().generate_stubs(module, "test")
         assert "CAMLlocalN(ml_args, 5);" in stubs
-        assert 'caml_callbackN(*caml_named_value("add5"), 5, ml_args)' in stubs
+        assert "caml_callbackN_exn(*closure, 5, ml_args)" in stubs
         assert "caml_callback5" not in stubs
 
     def test_unit_arguments_are_passed_in_position(self):
@@ -206,7 +227,7 @@ class TestGcSafety:
         stubs = CStubGenerator().generate_stubs(module, "test")
         assert "int64_t ml_mid(int64_t input)" in stubs
         assert "ml_args[1] = Val_unit;" in stubs
-        assert 'caml_callbackN(*caml_named_value("mid"), 2, ml_args)' in stubs
+        assert "caml_callbackN_exn(*closure, 2, ml_args)" in stubs
 
 
 class TestOptionTypeEdgeCases:
@@ -228,3 +249,115 @@ class TestOptionTypeEdgeCases:
         runtime = wrapper[wrapper.index("def _from_ptr") :]
         option_branch = runtime[runtime.index('if kind == "option":') :]
         assert option_branch.index("if not address:") < option_branch.index("_from_slot(desc[1]")
+
+
+class TestErrorsAndThreads:
+    """Failures are reported, not fatal, and the runtime lock is held for every call."""
+
+    def test_exceptions_are_caught_and_reported(self):
+        stubs = CStubGenerator().generate_stubs(module_returning(ir_list(INT)), "test")
+
+        impl = stubs[stubs.index("static void* ml_f_impl(") :]
+        impl = impl[: impl.index("\n}\n")]
+        assert "ml_result = caml_callbackN_exn(*closure, 1, ml_args);" in impl
+        assert "if (Is_exception_result(ml_result)) {" in impl
+        assert "pg_set_exception(ml_result);" in impl
+        assert "caml_callbackN(" not in stubs
+
+    def test_unregistered_function_is_reported(self):
+        stubs = CStubGenerator().generate_stubs(module_returning(INT, name="lookup"), "test")
+
+        assert 'closure = caml_named_value("lookup");' in stubs
+        assert "if (closure == NULL) {" in stubs
+        assert "OCaml function 'lookup' is not registered" in stubs
+        assert 'Callback.register \\"lookup\\" lookup' in stubs
+
+    @pytest.mark.parametrize("return_type", [INT, UNIT, STRING])
+    def test_wrapper_holds_the_runtime_lock(self, return_type):
+        stubs = CStubGenerator().generate_stubs(module_returning(return_type), "test")
+
+        wrapper = stubs[stubs.index("/* Wrapper for OCaml f function */") :]
+        assert wrapper.index("pg_enter();") < wrapper.index("ml_f_impl(")
+        assert wrapper.index("ml_f_impl(") < wrapper.index("pg_leave();")
+        # CAMLparam is only used with the lock held
+        assert "CAMLparam0" not in wrapper
+
+    def test_runtime_registers_threads_and_releases_the_lock_after_startup(self):
+        stubs = CStubGenerator().generate_stubs(module_returning(INT), "test")
+
+        startup = stubs[stubs.index("static void pg_startup(void)") :]
+        startup = startup[: startup.index("}\n") + 1]
+        assert startup.index("caml_startup(argv);") < startup.index(
+            "caml_release_runtime_system();"
+        )
+        assert "caml_c_thread_register();" in stubs
+        assert "caml_c_thread_unregister();" in stubs
+        assert "pthread_once(&pg_once, pg_startup);" in stubs
+
+    def test_python_checks_for_an_error_after_every_call(self):
+        wrapper = PythonGenerator().generate(module_returning(ir_list(INT)), "test")
+
+        body = wrapper[wrapper.index("def f(") :]
+        assert body.index("result = _lib.ml_f(") < body.index("_check_error()")
+        assert body.index("_check_error()") < body.index("_from_ptr(")
+        assert "_lib.polyglot_take_error.restype = ctypes.c_void_p" in wrapper
+
+
+class TestHandleClasses:
+    """Each named type gets a Python class, so the generated module imports."""
+
+    def test_named_types_have_classes_before_they_are_used(self):
+        user = IRType(kind=TypeKind.RECORD, name="user")
+        status = IRType(kind=TypeKind.VARIANT, name="status")
+        func = IRFunction(
+            name="check", params=[IRParameter("input", user)], return_type=ir_option(status)
+        )
+        module = IRModule(name="test", functions=[func], type_definitions=[])
+
+        wrapper = PythonGenerator().generate(module, "test")
+        assert "class User(_Handle):" in wrapper
+        assert "class Status(_Handle):" in wrapper
+        assert wrapper.index("class User(_Handle):") < wrapper.index("def check(")
+        assert "def check(input: User) -> Optional[Status]:" in wrapper
+        assert '_to_ptr(("handle", User), input, keep)' in wrapper
+        assert '_from_ptr(("option", ("handle", Status)), result)' in wrapper
+
+    def test_module_with_named_types_can_be_executed(self):
+        """The annotations refer to names that exist (the library load is stubbed out)."""
+        user = IRType(kind=TypeKind.RECORD, name="user")
+        func = IRFunction(name="mk", params=[IRParameter("input", INT)], return_type=user)
+        module = IRModule(name="test", functions=[func], type_definitions=[])
+        wrapper = PythonGenerator().generate(module, "test")
+
+        class FakeFunction:
+            argtypes = None
+            restype = None
+
+            def __call__(self, *args):
+                return 0
+
+        class FakeLibrary:
+            def __getattr__(self, name):
+                function = FakeFunction()
+                setattr(self, name, function)
+                return function
+
+        import ctypes
+
+        namespace: dict = {"__file__": "test_py.py", "__name__": "test_py"}
+        original = ctypes.CDLL
+        ctypes.CDLL = lambda path: FakeLibrary()  # type: ignore[misc,assignment]
+        try:
+            exec(compile(wrapper, "test_py.py", "exec"), namespace)
+        finally:
+            ctypes.CDLL = original  # type: ignore[misc]
+
+        assert issubclass(namespace["User"], namespace["_Handle"])
+        with pytest.raises(TypeError, match="created by OCaml functions"):
+            namespace["User"](1)
+        handle = namespace["User"]._wrap(1234)
+        assert repr(handle) == "<User handle 0x4d2>"
+        handle.close()
+        assert repr(handle) == "<User handle closed>"
+        with pytest.raises(ValueError, match="User handle is closed"):
+            namespace["_to_ptr"](("handle", namespace["User"]), handle, [])

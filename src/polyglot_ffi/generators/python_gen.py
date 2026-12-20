@@ -44,6 +44,51 @@ def _check_int(value):
     return value
 
 
+def _check_error():
+    """Raise if the call that just returned reported an error."""
+    address = _lib.polyglot_take_error()
+    if address:
+        message = ctypes.string_at(address).decode("utf-8", "replace")
+        _lib.polyglot_free_error(address)
+        raise RuntimeError(message)
+
+
+class _Handle:
+    """Reference to an OCaml value, which stays alive as long as this object does.
+
+    Handles are returned by the functions in this module and cannot be created
+    from Python. The reference is dropped when the object is garbage collected,
+    or earlier by calling close().
+    """
+
+    __slots__ = ("_ptr",)
+
+    def __init__(self, *args, **kwargs):
+        raise TypeError(f"{{_type(self).__name__}} values are created by OCaml functions")
+
+    @classmethod
+    def _wrap(cls, address):
+        handle = object.__new__(cls)
+        handle._ptr = address
+        return handle
+
+    def close(self):
+        """Drop the reference. The handle cannot be used afterwards."""
+        address, self._ptr = self._ptr, None
+        if address:
+            _lib.polyglot_release_handle(address)
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass  # the interpreter is shutting down
+
+    def __repr__(self):
+        state = "closed" if self._ptr is None else f"0x{{self._ptr:x}}"
+        return f"<{{_type(self).__name__}} handle {{state}}>"
+
+
 def _to_slot(desc, value, slot, keep):
     """Store a Python value in a slot. Buffers it points to are added to keep."""
     kind = desc[0]
@@ -65,7 +110,12 @@ def _to_ptr(desc, value, keep):
     """Build the C representation of a value and return its address."""
     kind = desc[0]
     if kind == "handle":
-        return value
+        if not _isinstance(value, desc[1]):
+            expected = desc[1].__name__
+            raise TypeError(f"expected {{expected}}, got {{_type(value).__name__}}")
+        if value._ptr is None:
+            raise ValueError(f"{{desc[1].__name__}} handle is closed")
+        return value._ptr
     if kind == "string":
         if not _isinstance(value, _str):
             raise TypeError(f"expected str, got {{_type(value).__name__}}")
@@ -112,7 +162,7 @@ def _from_ptr(desc, address):
     """Copy the value at a C address into Python objects."""
     kind = desc[0]
     if kind == "handle":
-        return address
+        return desc[1]._wrap(address)
     if kind == "option":
         if not address:
             return None
@@ -200,6 +250,14 @@ class PythonGenerator:
             "_lib.ml_init.restype = None",
             "_lib.ml_init()",
             "",
+            "# Error reporting and handle release",
+            "_lib.polyglot_take_error.argtypes = []",
+            "_lib.polyglot_take_error.restype = ctypes.c_void_p",
+            "_lib.polyglot_free_error.argtypes = [ctypes.c_void_p]",
+            "_lib.polyglot_free_error.restype = None",
+            "_lib.polyglot_release_handle.argtypes = [ctypes.c_void_p]",
+            "_lib.polyglot_release_handle.restype = None",
+            "",
             f"class {error_class}(Exception):",
             f'    """Raised when {module_name} operations fail"""',
             "    pass",
@@ -207,6 +265,15 @@ class PythonGenerator:
         ]
         lines.extend(RUNTIME.strip("\n").split("\n"))
         lines.append("")
+
+        # One class per named type, so that handles of different types cannot
+        # be mixed up and the names used in the type hints exist
+        for ir_type in marshal.handle_types(module):
+            lines.append(f"class {marshal.handle_class(ir_type)}(_Handle):")
+            lines.append(f'    """Handle to an OCaml value of type {ir_type.name}"""')
+            lines.append("")
+            lines.append("    __slots__ = ()")
+            lines.append("")
 
         # Configure the functions that release returned values
         to_free = marshal.return_types_to_free(module)
@@ -266,14 +333,17 @@ class PythonGenerator:
 
         call_args = [self._arg_expr(p) for p in c_params]
         lines.append(f"        result = _lib.ml_{func.name}({', '.join(call_args)})")
+        lines.append("        _check_error()")
 
         ret = func.return_type
         if marshal.is_unit(ret):
             lines.append("        return None")
         elif ret.kind == TypeKind.PRIMITIVE and ret.name == "bool":
             lines.append("        return _bool(result)")
-        elif marshal.is_scalar(ret) or marshal.is_handle(ret):
+        elif marshal.is_scalar(ret):
             lines.append("        return result")
+        elif marshal.is_handle(ret):
+            lines.append(f"        return _from_ptr({marshal.descriptor(ret)}, result)")
         else:
             # The C side allocated the result; copy it out, then release it
             lines.append("        try:")
@@ -289,8 +359,8 @@ class PythonGenerator:
 
     @staticmethod
     def _is_pointer(ir_type: IRType) -> bool:
-        """True if a value of this type is passed as a pointer to a built buffer."""
-        return not marshal.is_scalar(ir_type) and not marshal.is_handle(ir_type)
+        """True if a value of this type is passed as a pointer."""
+        return not marshal.is_scalar(ir_type)
 
     def _arg_expr(self, param: IRParameter) -> str:
         """Python expression converting an argument for the C call."""
@@ -302,8 +372,6 @@ class PythonGenerator:
                 return f"_float({param.name})"
             if ir_type.name == "bool":
                 return f"_bool({param.name})"
-        if marshal.is_handle(ir_type):
-            return param.name
         return f"_to_ptr({marshal.descriptor(ir_type)}, {param.name}, keep)"
 
     def _get_py_type(self, ir_type: IRType) -> str:

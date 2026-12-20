@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Packaging: `project.license` is now an SPDX string (setuptools stops accepting the table form on 2027-02-18); build requires setuptools 77+
 - Raised development tool floors: pytest 9.2, pytest-mock 3.15, black 26.1, ruff 0.17, mypy 2.5
 - CI: bumped `actions/checkout` and `actions/setup-python` to v7 and `codecov/codecov-action` to v7 (using its `files` input)
+- Named types are returned to Python as typed handle objects (for example `User`) instead of integers, and a handle of the wrong type is rejected. Generated C headers gain `polyglot_take_error`, `polyglot_free_error` and `polyglot_release_handle`; C callers must check `polyglot_take_error` after each call
 
 ### Fixed
 - **Rewrote value marshaling in the generated C stubs and Python wrapper as one recursive scheme**, so any nesting of `option`, `list` and tuple works as a parameter and as a result. Shapes that used to come back as raw pointers (`int list option`, `int option list`, `int list list` results, lists of tuples as parameters, tuples containing lists or tuples) are now converted (#61)
@@ -28,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Functions with four or more parameters compile; all arities use `caml_callbackN` (#58)
 - Functions with two or more list parameters compile (#59)
 - A `unit` parameter that is not the only parameter is passed in position, so the function is fully applied (#60)
+- The generated Python module imports when the `.mli` uses records, variants or other named types: each one gets a handle class, which the type hints refer to (#49)
+- An OCaml exception no longer ends the Python process; it is raised as the module's error class with the OCaml exception text (#50)
+- Calling a function that was never registered with `Callback.register` raises an error naming the missing registration instead of crashing (#51)
+- Values of named types returned to Python are registered as GC roots, so they stay valid until the Python handle is collected or closed (#53)
+- Generated bindings can be called from several Python threads; each call registers its thread with the OCaml runtime and holds the runtime lock (#65)
 - Strings are passed with their length, so embedded NUL bytes survive the round trip
 - Types that cannot be marshaled (type variables, unknown primitives) stop `generate` with an error naming the function, before any file is written
 - Parse tuple elements before applying OCaml `list` and `option` to the correct group. Report unsupported higher-order types without splitting their inner arrows; balanced parentheses are no longer reported as unbalanced, and very deeply nested types report a parse error (#68).

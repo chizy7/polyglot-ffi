@@ -84,9 +84,9 @@ class DuneGenerator:
  (deps {safe_name}.ml {safe_name}.mli)
  (action
   (progn
-   (run ocamlfind ocamlopt -c -thread -package ctypes.foreign{self._format_packages(ocaml_libraries)} {safe_name}.mli)
+   (run ocamlfind ocamlopt -c -thread -package threads.posix,ctypes.foreign{self._format_packages(ocaml_libraries)} {safe_name}.mli)
    (run ocamlfind ocamlopt -thread -output-obj -o lib{safe_name}_ocaml.o
-    -package ctypes.foreign{self._format_packages(ocaml_libraries)} -linkpkg
+    -package threads.posix,ctypes.foreign{self._format_packages(ocaml_libraries)} -linkpkg
     {safe_name}.ml))))
 
 ; Create .dylib from object files on macOS

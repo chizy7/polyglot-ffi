@@ -157,19 +157,31 @@ type user = {
 val create_user : string -> int -> user
 ```
 
-The generator creates corresponding Python classes automatically.
+The generator creates a Python handle class (`User`) for each named type. A handle
+is an opaque reference that keeps the OCaml value alive; pass it back to OCaml
+functions to read its fields. See [Type Mapping](type-mapping.md#record-types).
 
 ## Error Handling
 
 ### How are OCaml exceptions handled?
 
-Currently, exceptions cause the C stub to return an error value. We recommend using result types:
+An exception raised by the OCaml function is caught in the C stub and raised in
+Python as the module's error class, with the OCaml exception text as the message:
 
-```ocaml
-type ('a, 'b) result = Ok of 'a | Error of 'b
-
-val process : string -> (user, string) result
+```python
+try:
+    mylib.parse("not a number")
+except mylib.MylibError as error:
+    print(error)   # parse failed: Failure("int_of_string")
 ```
+
+The same error is raised if a function declared in the `.mli` was never
+registered with `Callback.register`.
+
+### Can I call the bindings from several threads?
+
+Yes. Calls from different Python threads are safe. They run one at a time,
+because the OCaml runtime lock is held for the duration of each call.
 
 ### What if generation fails?
 

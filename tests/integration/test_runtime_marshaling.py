@@ -17,6 +17,23 @@ import pytest
 from polyglot_ffi.commands.generate import generate_bindings
 
 MLI = """\
+type user = { name : string; age : int }
+type status = Active | Inactive
+
+val make_user : string -> int -> user
+val user_name : user -> string
+val user_age : user -> int
+val users : int -> user list
+val oldest : user list -> user option
+val status_of : int -> status
+val status_code : status -> int
+val collect : unit -> unit
+
+val fail : int -> int
+val fail_list : int -> string list
+val not_found : string -> string
+val missing : int -> int
+
 val add : int -> int -> int
 val add5 : int -> int -> int -> int -> int -> int
 val half : float -> float
@@ -57,6 +74,26 @@ val complex : (string * int list) option list -> (string * int list) option list
 """
 
 ML = """\
+type user = { name : string; age : int }
+type status = Active | Inactive
+
+let make_user name age = { name; age }
+let user_name u = u.name
+let user_age u = u.age
+let users n = List.init n (fun i -> { name = "user" ^ string_of_int i; age = i })
+let oldest = function
+  | [] -> None
+  | first :: rest -> Some (List.fold_left (fun a b -> if b.age > a.age then b else a) first rest)
+let status_of n = if n > 0 then Active else Inactive
+let status_code = function Active -> 1 | Inactive -> 0
+let collect () = Gc.compact ()
+
+let fail n = if n > 0 then failwith "boom" else n
+let fail_list n = if n > 0 then invalid_arg "bad list" else []
+let not_found _ = raise Not_found
+(* "missing" is declared in the interface but deliberately not registered *)
+let missing n = n
+
 let add a b = a + b
 let add5 a b c d e = a + b + c + d + e
 let half x = x /. 2.0
@@ -96,6 +133,18 @@ let tuple_with_opt n = (n, if n < 0 then None else Some (string_of_int n))
 let complex l = List.rev l
 
 let () =
+  Callback.register "make_user" make_user;
+  Callback.register "user_name" user_name;
+  Callback.register "user_age" user_age;
+  Callback.register "users" users;
+  Callback.register "oldest" oldest;
+  Callback.register "status_of" status_of;
+  Callback.register "status_code" status_code;
+  Callback.register "collect" collect;
+  Callback.register "fail" fail;
+  Callback.register "fail_list" fail_list;
+  Callback.register "not_found" not_found;
+  ignore missing;
   Callback.register "add" add;
   Callback.register "add5" add5;
   Callback.register "half" half;
@@ -206,6 +255,16 @@ CASES = [
         "m.complex([('a', [1, 2]), None, ('', [])])",
         [("", []), None, ("a", [1, 2])],
     ),
+    # Named types are passed as handles
+    ("m.user_name(m.make_user('bob', 3))", "bob"),
+    ("m.user_age(m.make_user('bob', 3))", 3),
+    ("[m.user_name(u) for u in m.users(3)]", ["user0", "user1", "user2"]),
+    ("m.user_age(m.oldest(m.users(5)))", 4),
+    ("m.oldest([])", None),
+    ("(m.status_code(m.status_of(1)), m.status_code(m.status_of(0)))", (1, 0)),
+    ("(type(m.make_user('a', 1)).__name__, isinstance(m.status_of(1), m.Status))", ("User", True)),
+    # A failed call leaves the module usable
+    ("[m.fail(0) for _ in range(2)]", [0, 0]),
     # Large values survive the OCaml garbage collector running mid-conversion
     ("len(m.names([str(i) * 20 for i in range(100000)]))", 100000),
     ("m.sum(m.range(200000))", 199999 * 200000 // 2),
@@ -220,6 +279,17 @@ REJECTED = [
     ("m.echo(b'bytes')", "expected str"),
     ("m.swap((1,))", "expected a tuple of 2 elements"),
     ("m.bools([1, 0])", "expected bool"),
+    # Handles are typed, and cannot be forged or used after close()
+    ("m.user_name(m.status_of(1))", "expected User, got Status"),
+    ("m.user_name(12345)", "expected User, got int"),
+    ("m.oldest([m.make_user('a', 1), None])", "expected User, got NoneType"),
+    ("u = m.make_user('a', 1); u.close(); m.user_name(u)", "User handle is closed"),
+    # OCaml exceptions and missing registrations become Python exceptions
+    ("m.fail(1)", 'fail failed: Failure("boom")'),
+    ("m.fail_list(1)", 'Invalid_argument("bad list")'),
+    ("m.not_found('x')", "not_found failed: Not_found"),
+    ("m.missing(1)", "OCaml function 'missing' is not registered"),
+    ("m.missing(1)", 'Callback.register "missing" missing'),
 ]
 
 
@@ -304,6 +374,98 @@ def test_bad_arguments_are_rejected(bindings, expression, message):
     assert message in result.stdout
 
 
+def test_handles_cannot_be_constructed(bindings):
+    result = _evaluate(
+        bindings,
+        """
+        try:
+            m.User(1234)
+        except TypeError as error:
+            print(error)
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "User values are created by OCaml functions" in result.stdout
+
+
+def test_a_failed_call_does_not_end_the_process(bindings):
+    result = _evaluate(
+        bindings,
+        """
+        for _ in range(1000):
+            try:
+                m.fail(1)
+            except m.ShapesError:
+                pass
+        print(m.add(1, 2), m.echo("still here"))
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "3 still here"
+
+
+def test_handles_survive_garbage_collection(bindings):
+    """Values behind handles stay valid across minor and compacting collections."""
+    result = _evaluate(
+        bindings,
+        """
+        first = m.make_user("persistent-user-name", 7)
+        people = [m.make_user("user-%d" % i, i) for i in range(1000)]
+        for _ in range(300):
+            m.range(2000)
+        m.collect()
+        for _ in range(300):
+            m.names(["x" * 100] * 200)
+        m.collect()
+        assert (m.user_name(first), m.user_age(first)) == ("persistent-user-name", 7)
+        assert [m.user_age(p) for p in people] == list(range(1000))
+        assert [m.user_name(p) for p in people] == ["user-%d" % i for i in range(1000)]
+        print("ok")
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "ok"
+
+
+def test_calls_from_many_threads(bindings):
+    """Concurrent calls, including failing ones, from threads Python created."""
+    result = _evaluate(
+        bindings,
+        """
+        import threading
+
+        errors = []
+
+        def work(seed):
+            try:
+                for i in range(3000):
+                    assert m.sum([1, 2, 3]) == 6
+                    assert m.echo("abc") == "abc"
+                    user = m.make_user("t%d" % seed, i)
+                    assert m.user_age(user) == i
+                    assert m.names(["a", "b"]) == ["A", "B"]
+                    try:
+                        m.fail(1)
+                    except m.ShapesError as error:
+                        assert "boom" in str(error)
+                    else:
+                        raise AssertionError("fail(1) did not raise")
+            except BaseException as error:
+                errors.append(repr(error))
+
+        for _ in range(3):  # threads start and finish several times
+            threads = [threading.Thread(target=work, args=(n,)) for n in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        print(errors or "ok")
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "ok"
+
+
 def test_returned_values_are_freed(bindings):
     """Repeated calls that return strings, lists and tuples do not grow the process."""
     result = _evaluate(
@@ -321,6 +483,11 @@ def test_returned_values_are_freed(bindings):
                 m.tuple_with_list(200)
                 m.complex([("key", [1, 2, 3])] * 200)
                 m.find_str(5)
+                m.oldest(m.users(100))
+                try:
+                    m.fail(1)
+                except m.ShapesError:
+                    pass
 
         work(200)
         before = rss()

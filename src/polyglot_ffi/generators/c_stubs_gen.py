@@ -12,6 +12,111 @@ from polyglot_ffi.utils.naming import sanitize_module_name
 
 SLOT = "polyglot_slot"
 
+# Support code copied into every generated stub file.
+RUNTIME = r"""
+#define PG_UNUSED __attribute__((unused))
+
+/* --- Threads -----------------------------------------------------------------
+ * The OCaml runtime runs one thread at a time. ml_init starts it and then
+ * releases the runtime lock; every wrapper takes the lock for the duration of
+ * the call, after registering the calling thread with the runtime if it is new.
+ * Calls from several threads are therefore safe, and run one after another.
+ */
+static pthread_once_t pg_once = PTHREAD_ONCE_INIT;
+static pthread_key_t pg_thread_key;
+static _Thread_local int pg_thread_registered = 0;
+
+static void pg_thread_exit(void* unused) {
+    (void)unused;
+    caml_c_thread_unregister();
+}
+
+static void pg_startup(void) {
+    char* argv[] = {NULL};
+    caml_startup(argv);
+    pthread_key_create(&pg_thread_key, pg_thread_exit);
+    pg_thread_registered = 1;  /* the thread that starts the runtime is known to it */
+    caml_release_runtime_system();
+}
+
+/* OCaml runtime initialization - safe to call more than once, from any thread */
+void ml_init(void) {
+    pthread_once(&pg_once, pg_startup);
+}
+
+static void pg_enter(void) {
+    if (!pg_thread_registered) {
+        caml_c_thread_register();
+        pthread_setspecific(pg_thread_key, &pg_thread_registered);  /* run pg_thread_exit */
+        pg_thread_registered = 1;
+    }
+    caml_acquire_runtime_system();
+}
+
+static void pg_leave(void) {
+    caml_release_runtime_system();
+}
+
+/* --- Errors ------------------------------------------------------------------
+ * A wrapper that fails stores a message for the calling thread and returns a
+ * zero value. The caller must check polyglot_take_error after every call.
+ */
+static _Thread_local char* pg_error = NULL;
+
+static void pg_set_error(const char* message) {
+    free(pg_error);
+    pg_error = strdup(message);
+}
+
+static void pg_set_exception(value exn) {
+    char* message = caml_format_exception(exn);
+    pg_set_error(message);
+    caml_stat_free(message);
+}
+
+char* polyglot_take_error(void) {
+    char* message = pg_error;
+    pg_error = NULL;
+    return message;
+}
+
+void polyglot_free_error(char* message) {
+    free(message);
+}
+
+/* malloc that never returns NULL */
+PG_UNUSED static void* pg_malloc(size_t size) {
+    void* ptr = malloc(size ? size : 1);
+    if (ptr == NULL) {
+        fputs("polyglot-ffi: out of memory\n", stderr);
+        abort();
+    }
+    return ptr;
+}
+
+/* --- Handles -----------------------------------------------------------------
+ * A value of a named type is handed out as a pointer to a box that is
+ * registered as a GC root, so the value stays alive, and is updated if the GC
+ * moves it, until polyglot_release_handle is called.
+ */
+PG_UNUSED static void* pg_handle_new(value v) {
+    value* box = pg_malloc(sizeof(value));
+    *box = v;
+    caml_register_generational_global_root(box);
+    return box;
+}
+
+void polyglot_release_handle(void* handle) {
+    if (handle == NULL) {
+        return;
+    }
+    pg_enter();
+    caml_remove_generational_global_root((value*)handle);
+    pg_leave();
+    free(handle);
+}
+"""
+
 
 class CStubGenerator:
     """Generate C wrapper code for OCaml functions."""
@@ -42,39 +147,17 @@ class CStubGenerator:
             "#include <caml/memory.h>",
             "#include <caml/alloc.h>",
             "#include <caml/callback.h>",
+            "#include <caml/printexc.h>",
+            "#include <caml/threads.h>",
+            "#include <pthread.h>",
             f'#include "{safe_name}_stubs.h"',
             "",
-            "/* OCaml runtime initialization - call once before using any functions */",
-            "static int _ocaml_initialized = 0;",
-            "",
-            "void ml_init(void) {",
-            "    if (!_ocaml_initialized) {",
-            "        char* argv[] = {NULL};",
-            "        caml_startup(argv);",
-            "        _ocaml_initialized = 1;",
-            "    }",
-            "}",
-            "",
         ]
+        lines.extend(RUNTIME.strip("\n").split("\n"))
+        lines.append("")
 
         in_types = self._component_types([p.type for f in module.functions for p in f.params])
         out_types = self._component_types([f.return_type for f in module.functions])
-
-        if any(marshal.needs_free(t) for t in out_types):
-            lines.extend(
-                [
-                    "/* malloc that never returns NULL */",
-                    "static void* pg_malloc(size_t size) {",
-                    "    void* ptr = malloc(size ? size : 1);",
-                    "    if (ptr == NULL) {",
-                    '        fputs("polyglot-ffi: out of memory\\n", stderr);',
-                    "        abort();",
-                    "    }",
-                    "    return ptr;",
-                    "}",
-                    "",
-                ]
-            )
 
         if any(self._has_helper(t) for t in in_types):
             lines.append("/* C -> OCaml conversions. The caller keeps ownership of the input. */")
@@ -85,8 +168,8 @@ class CStubGenerator:
                     lines.append("")
 
         if any(self._has_helper(t) for t in out_types):
-            lines.append("/* OCaml -> C conversions. These only read the OCaml heap, so no value")
-            lines.append("   can move while they run. The result is owned by the caller. */")
+            lines.append("/* OCaml -> C conversions. These never allocate on the OCaml heap, so no")
+            lines.append("   value can move while they run. The result is owned by the caller. */")
             lines.append("")
             for ir_type in out_types:
                 if self._has_helper(ir_type):
@@ -146,6 +229,19 @@ class CStubGenerator:
             "/* Initialize OCaml runtime - must be called before any other functions */",
             "void ml_init(void);",
             "",
+            "/* Errors: a wrapper that fails (the OCaml function raised, or was never",
+            "   registered with Callback.register) returns a zero value and stores a",
+            "   message for the calling thread. Call polyglot_take_error after every",
+            "   call; it returns NULL on success, else a message to release with",
+            "   polyglot_free_error. */",
+            "char* polyglot_take_error(void);",
+            "void polyglot_free_error(char* message);",
+            "",
+            "/* Handles: values of named types are returned as handles that keep the",
+            "   OCaml value alive. Release each one exactly once. */",
+            "void polyglot_release_handle(void* handle);",
+            "",
+            "/* Wrappers may be called from any thread; calls run one at a time. */",
         ]
 
         for func in module.functions:
@@ -188,13 +284,31 @@ class CStubGenerator:
         # A function declared with no parameters is called with unit.
         arg_types: list[tuple[str, IRType]] = [(p.name, p.type) for p in func.params]
         arity = max(len(arg_types), 1)
+        c_type = self._get_c_type(func.return_type)
+        is_void = c_type == "void"
+        fail = "CAMLreturn0;" if is_void else f"CAMLreturnT({c_type}, 0);"
+        signature = self._signature(func)
+        impl_signature = "static " + signature.replace(
+            f"ml_{func.name}(", f"ml_{func.name}_impl(", 1
+        )
 
+        # The implementation runs with the runtime lock held.
         lines = [
-            f"/* Wrapper for OCaml {func.name} function */",
-            f"{self._signature(func)} {{",
+            f"{impl_signature} {{",
             "    CAMLparam0();",
             "    CAMLlocal1(ml_result);",
             f"    CAMLlocalN(ml_args, {arity});",
+            "    static const value* closure = NULL;",
+            "",
+            "    if (closure == NULL) {",
+            f'        closure = caml_named_value("{func.name}");',
+            "        if (closure == NULL) {",
+            f"            pg_set_error(\"OCaml function '{func.name}' is not registered. \"",
+            f'                         "Add to the .ml file: Callback.register '
+            f'\\"{func.name}\\" {func.name}");',
+            f"            {fail}",
+            "        }",
+            "    }",
             "",
         ]
 
@@ -205,11 +319,33 @@ class CStubGenerator:
         for index, (name, ir_type) in enumerate(arg_types):
             lines.append(f"    ml_args[{index}] = {self._param_to_ocaml(name, ir_type)};")
 
-        lines.append(
-            f'    ml_result = caml_callbackN(*caml_named_value("{func.name}"), {arity}, ml_args);'
+        lines.extend(
+            [
+                f"    ml_result = caml_callbackN_exn(*closure, {arity}, ml_args);",
+                "    if (Is_exception_result(ml_result)) {",
+                "        ml_result = Extract_exception(ml_result);",
+                "        pg_set_exception(ml_result);",
+                f"        {fail}",
+                "    }",
+                "",
+            ]
         )
-        lines.append("")
         lines.extend(self._return_from_ocaml(func.return_type))
+        lines.append("}")
+        lines.append("")
+
+        # The exported wrapper takes and releases the runtime lock around it.
+        call = f"ml_{func.name}_impl({', '.join(p.name for p in self._c_params(func))})"
+        lines.append(f"/* Wrapper for OCaml {func.name} function */")
+        lines.append(f"{signature} {{")
+        lines.append("    pg_enter();")
+        if is_void:
+            lines.append(f"    {call};")
+            lines.append("    pg_leave();")
+        else:
+            lines.append(f"    {c_type} result = {call};")
+            lines.append("    pg_leave();")
+            lines.append("    return result;")
         lines.append("}")
 
         return lines
@@ -226,7 +362,7 @@ class CStubGenerator:
             if ir_type.name == "unit":
                 return "Val_unit"
         if marshal.is_handle(ir_type):
-            return f"(value){name}"
+            return f"*(value*){name}"
         return f"pg_in_{marshal.mangle(ir_type)}(({SLOT}){{.p = {name}}})"
 
     def _return_from_ocaml(self, ir_type: IRType) -> list[str]:
@@ -244,7 +380,7 @@ class CStubGenerator:
             else:
                 expr = f"pg_out_{marshal.mangle(ir_type)}(ml_result).p"
         elif marshal.is_handle(ir_type):
-            expr = "(void*)ml_result"
+            expr = "pg_handle_new(ml_result)"
         else:
             expr = f"pg_out_{marshal.mangle(ir_type)}(ml_result).p"
         return [
@@ -282,7 +418,7 @@ class CStubGenerator:
             if ir_type.name == "unit":
                 return "Val_unit"
         if marshal.is_handle(ir_type):
-            return f"(value){slot}.p"
+            return f"*(value*){slot}.p"
         return f"pg_in_{marshal.mangle(ir_type)}({slot})"
 
     def _out_expr(self, ir_type: IRType, val: str) -> str:
@@ -297,7 +433,7 @@ class CStubGenerator:
             if ir_type.name == "unit":
                 return f"({SLOT}){{.i = 0}}"
         if marshal.is_handle(ir_type):
-            return f"({SLOT}){{.p = (void*){val}}}"
+            return f"({SLOT}){{.p = pg_handle_new({val})}}"
         return f"pg_out_{marshal.mangle(ir_type)}({val})"
 
     def _generate_in_helper(self, ir_type: IRType) -> list[str]:
