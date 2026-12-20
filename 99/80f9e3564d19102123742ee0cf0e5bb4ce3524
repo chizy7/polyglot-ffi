@@ -1,0 +1,170 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_fe2d14ef670d22 13,22-32
+docs/api/generators.md
+  s_1b84d8749be223::t_7a95dc1f51ee9a 160-163,167-175
+docs/architecture.md
+  s_1b84d8749be223::t_7a95dc1f51ee9a 160-161,258,260
+docs/type-mapping.md
+  s_1b84d8749be223::t_7a95dc1f51ee9a 11-38,41-43,46,48-56,58-59,62-63,66,68-73,76,79,82-92,95-97,115,132,141,167,198,228,245-248,273-274,288-289
+src/polyglot_ffi/commands/generate.py
+  s_1b84d8749be223::t_22fc6f9e2dcd4c 11,122-123
+src/polyglot_ffi/generators/c_stubs_gen.py
+  s_1b84d8749be223::t_676eba963bc2f8 4-6,9-10,13-14,19,21-22,30,32,37,45,60-107,116,127-145,152-161,168-181,184,186-190,192-199,201-206,208-210,212,217-243,245-247,249-253,255-314,316-364,367-382,384-422,425-428,430-453,458,460-461,463-464,466-468
+  s_1b84d8749be223::t_ef66aa5025cc71 465
+src/polyglot_ffi/generators/ctypes_gen.py
+  s_1b84d8749be223::t_22fc6f9e2dcd4c 13,22-23,47,61-69,89-93,95-96,100-103
+  s_1b84d8749be223::t_972ddbcd36ee67 97-99
+src/polyglot_ffi/generators/marshal.py
+  s_1b84d8749be223::t_1d6fa9c5694a82 1-62,64-66,68-86,88-165
+  s_1b84d8749be223::t_908a0ee851090b 63,67,87
+src/polyglot_ffi/generators/python_gen.py
+  s_1b84d8749be223::t_119341cbc8c685 12,16-22,29-39,42-52,55-56,58-69,72,74-79,84-85,90-127,129,132-136,150,152-153,155,171,181,208-219,224-227,237-241,248-250,253,263-271,273,275,277-282,286,290-301,303,305-308,353,355-356,358-359,361-363
+  s_1b84d8749be223::t_2a4830be9185c4 23-28,40-41,53-54,57,70-71,73,80-83,86-89,128,130-131,274,302,304
+  s_1b84d8749be223::t_ef66aa5025cc71 360
+tests/integration/test_end_to_end.py
+  s_1b84d8749be223::t_908a0ee851090b 111-113
+tests/integration/test_generate_cli.py
+  s_1b84d8749be223::t_972ddbcd36ee67 107-119
+tests/integration/test_runtime_marshaling.py
+  s_1b84d8749be223::t_c2edd415b4349d 1-239,249-332
+  s_1b84d8749be223::t_fa18f0e06f5161 240-248
+tests/unit/test_edge_cases.py
+  s_1b84d8749be223::t_ef66aa5025cc71 26
+  s_1b84d8749be223::t_908a0ee851090b 53,56,199-201,222-224,227,243,246-247
+tests/unit/test_generators.py
+  s_1b84d8749be223::t_908a0ee851090b 65,73,81,83,86,97-98,112,138,140-141,171,173-174,176,185-187,194-198,214-217
+  s_1b84d8749be223::t_972ddbcd36ee67 297-367
+tests/unit/test_memory_management.py
+  s_1b84d8749be223::t_ef66aa5025cc71 2,4-6,9-10,18,24-26,30-32,35-37,40-49,52-53,55-56,58,60,62-63,65-66,68,71-73,75-77,79-81,83-87,90-91,93-101,103,105,107-116,118-120,124,126-128,130-134,136-138,140,142-143,145-147,149-150,152,155-156,158-159,161-169,171-172,174-176,180-183,185,187-188,193-196,198,200-201,206-209,213,215-217,219-223,225-226,228-230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "9980f9e3564d19102123742ee0cf0e5bb4ce3524",
+  "branch": "fix/recursive-marshaling",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:941d61fd04e20a4d6ebf9b3044b7c19d3b220767fed1372540322140d4692f32",
+      "total_additions": 1530,
+      "total_deletions": 1575,
+      "accepted_lines": 1479,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:941d61fd04e20a4d6ebf9b3044b7c19d3b220767fed1372540322140d4692f32",
+      "stats": {
+        "total_additions": 1530,
+        "total_deletions": 1575,
+        "accepted_lines": 1479,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 12,
+            "total_deletions": 0,
+            "accepted_lines": 12,
+            "overriden_lines": 0
+          },
+          "docs/api/generators.md": {
+            "total_additions": 13,
+            "total_deletions": 6,
+            "accepted_lines": 13,
+            "overriden_lines": 0
+          },
+          "docs/architecture.md": {
+            "total_additions": 4,
+            "total_deletions": 3,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "docs/type-mapping.md": {
+            "total_additions": 84,
+            "total_deletions": 83,
+            "accepted_lines": 82,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/commands/generate.py": {
+            "total_additions": 4,
+            "total_deletions": 0,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/c_stubs_gen.py": {
+            "total_additions": 370,
+            "total_deletions": 660,
+            "accepted_lines": 366,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/ctypes_gen.py": {
+            "total_additions": 29,
+            "total_deletions": 64,
+            "accepted_lines": 27,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/marshal.py": {
+            "total_additions": 173,
+            "total_deletions": 8,
+            "accepted_lines": 165,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/python_gen.py": {
+            "total_additions": 223,
+            "total_deletions": 449,
+            "accepted_lines": 200,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_end_to_end.py": {
+            "total_additions": 3,
+            "total_deletions": 3,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_generate_cli.py": {
+            "total_additions": 13,
+            "total_deletions": 0,
+            "accepted_lines": 13,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_runtime_marshaling.py": {
+            "total_additions": 333,
+            "total_deletions": 1,
+            "accepted_lines": 332,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_edge_cases.py": {
+            "total_additions": 13,
+            "total_deletions": 16,
+            "accepted_lines": 13,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_generators.py": {
+            "total_additions": 98,
+            "total_deletions": 22,
+            "accepted_lines": 98,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_memory_management.py": {
+            "total_additions": 158,
+            "total_deletions": 260,
+            "accepted_lines": 148,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"9980f9e3564d19102123742ee0cf0e5bb4ce3524","tree":"b6164a44148fe38a3593b881edcf187d1cf1441e","files":{"CHANGELOG.md":"b13c035cc5fce5d65237988dca8c44e131582acf","docs/api/generators.md":"4851c866c8c2e6f70b1b4c6c1c434e8009a22189","docs/architecture.md":"78007f12c00b9cc2bbe1a86e7a9e13acaa36c6f5","docs/type-mapping.md":"60c078f54b7f55f0af2538ede7422598a3feaa21","src/polyglot_ffi/commands/generate.py":"94cdc0a9d617bce2defc1e431048e87896d3c9ce","src/polyglot_ffi/generators/c_stubs_gen.py":"14ce64360608fefecc541a1b31d798b9ee788e74","src/polyglot_ffi/generators/ctypes_gen.py":"e5bf33aa481ec486df81b7444e8a9141e3f8342b","src/polyglot_ffi/generators/marshal.py":"16952ee97f5cef0079be5f498ac23c32d1f69205","src/polyglot_ffi/generators/python_gen.py":"d2195b8868f4eb2a4bff8e9b11e001646ea9b06c","tests/integration/test_end_to_end.py":"f40ece0fef24e843a1076bed1bb0e18bcc977ab8","tests/integration/test_generate_cli.py":"65fa809edc490943dd0c1fc0c844eba9ea0303b7","tests/integration/test_runtime_marshaling.py":"93f52cdc16fc18d2217516818e7d62a639c02052","tests/unit/test_edge_cases.py":"bc4432b7635570b687924d59a7a71da7e4ca10b2","tests/unit/test_generators.py":"72592a790807af720e2d25fca7926f0e86103687","tests/unit/test_memory_management.py":"84482c58ea8dd4f5ce7b7c52e523dcfcf3c4693a"},"digest":"779d861930c524a46adedfc1322646c65bed11b68fa478f73b8f72ba53353edb"}
+}
