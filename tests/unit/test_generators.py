@@ -409,4 +409,4 @@ class TestMarshalChecks:
 
         wrapper = PythonGenerator().generate(module, "m")
         assert '_to_ptr(("list", ("handle", User)), input, keep)' in wrapper
-        assert '_from_ptr(("option", ("handle", User)), result)' in wrapper
+        assert '_from_result(("option", ("handle", User)), result)' in wrapper

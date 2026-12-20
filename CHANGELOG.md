@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The generated Python module imports when the `.mli` uses records, variants or other named types: each one gets a handle class, which the type hints refer to (#49)
 - An OCaml exception no longer ends the Python process; it is raised as the module's error class with the OCaml exception text (#50)
 - Calling a function that was never registered with `Callback.register` raises an error naming the missing registration instead of crashing (#51)
-- Values of named types returned to Python are registered as GC roots, so they stay valid until the Python handle is collected or closed (#53)
+- Values of named types returned to Python are registered as GC roots, so they stay valid until the Python handle is collected or closed (#53). A handle passed to a call stays valid until the call returns, even if another thread closes it meanwhile
 - Generated bindings can be called from several Python threads; each call registers its thread with the OCaml runtime and holds the runtime lock (#65)
 - Strings are passed with their length, so embedded NUL bytes survive the round trip
 - Types that cannot be marshaled (type variables, unknown primitives) stop `generate` with an error naming the function, before any file is written

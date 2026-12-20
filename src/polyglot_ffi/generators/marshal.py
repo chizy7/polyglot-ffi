@@ -24,6 +24,9 @@ own with ``polyglot_release_handle``, so freeing a result leaves the handles
 inside it alive.
 """
 
+import builtins
+import keyword
+
 from polyglot_ffi.ir.types import IRFunction, IRModule, IRType, TypeKind
 from polyglot_ffi.utils.errors import GenerationError
 
@@ -118,9 +121,27 @@ def mangle(ir_type: IRType) -> str:
     raise GenerationError(f"Cannot marshal type: {ir_type}")
 
 
+# Names a handle class must not take: it would replace something the generated
+# module, or code that uses it, relies on.
+_RESERVED_CLASS_NAMES = frozenset(dir(builtins)) | {"Optional", "List", "Tuple", "Any", "Path"}
+
+
 def handle_class(ir_type: IRType) -> str:
-    """Name of the Python class that wraps handles of a named type."""
-    return ir_type.name.capitalize()
+    """
+    Name of the Python class that wraps handles of a named type.
+
+    The type name is capitalized ("user" -> "User"). A trailing underscore is
+    added when that would be a Python keyword or hide a name the generated
+    module uses ("none" -> "None_", "optional" -> "Optional_"), and a name
+    that does not start with a letter is prefixed ("_state" -> "T_state") so
+    that it cannot clash with the module's private names.
+    """
+    name = ir_type.name.capitalize()
+    if not name[:1].isalpha():
+        name = "T" + name
+    if keyword.iskeyword(name) or name in _RESERVED_CLASS_NAMES:
+        name += "_"
+    return name
 
 
 def handle_types(module: IRModule) -> list[IRType]:

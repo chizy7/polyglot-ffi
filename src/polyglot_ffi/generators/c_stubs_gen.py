@@ -288,9 +288,10 @@ class CStubGenerator:
         is_void = c_type == "void"
         fail = "CAMLreturn0;" if is_void else f"CAMLreturnT({c_type}, 0);"
         signature = self._signature(func)
-        impl_signature = "static " + signature.replace(
-            f"ml_{func.name}(", f"ml_{func.name}_impl(", 1
-        )
+        # "pg_" names are private to the stub file, so this cannot clash with the
+        # exported wrapper of another function (as "ml_<name>_impl" could)
+        impl_name = f"pg_call_{func.name}"
+        impl_signature = "static " + signature.replace(f"ml_{func.name}(", f"{impl_name}(", 1)
 
         # The implementation runs with the runtime lock held.
         lines = [
@@ -335,7 +336,7 @@ class CStubGenerator:
         lines.append("")
 
         # The exported wrapper takes and releases the runtime lock around it.
-        call = f"ml_{func.name}_impl({', '.join(p.name for p in self._c_params(func))})"
+        call = f"{impl_name}({', '.join(p.name for p in self._c_params(func))})"
         lines.append(f"/* Wrapper for OCaml {func.name} function */")
         lines.append(f"{signature} {{")
         lines.append("    pg_enter();")

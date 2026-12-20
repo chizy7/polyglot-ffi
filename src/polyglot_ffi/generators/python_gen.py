@@ -53,6 +53,9 @@ def _check_error():
         raise RuntimeError(message)
 
 
+_handle_lock = threading.RLock()
+
+
 class _Handle:
     """Reference to an OCaml value, which stays alive as long as this object does.
 
@@ -61,7 +64,7 @@ class _Handle:
     or earlier by calling close().
     """
 
-    __slots__ = ("_ptr",)
+    __slots__ = ("_ptr", "_uses", "_closed")
 
     def __init__(self, *args, **kwargs):
         raise TypeError(f"{{_type(self).__name__}} values are created by OCaml functions")
@@ -70,11 +73,41 @@ class _Handle:
     def _wrap(cls, address):
         handle = object.__new__(cls)
         handle._ptr = address
+        handle._uses = 0  # calls in progress that were given the address
+        handle._closed = False
         return handle
 
+    def _pin(self):
+        """Return the address for one call. It stays valid until _unpin()."""
+        with _handle_lock:
+            if self._closed:
+                raise ValueError(f"{{_type(self).__name__}} handle is closed")
+            self._uses += 1
+            return self._ptr
+
+    def _unpin(self):
+        with _handle_lock:
+            self._uses -= 1
+            address = self._take()
+        if address:
+            _lib.polyglot_release_handle(address)
+
+    def _take(self):
+        """The address to release, once the handle is closed and no call uses it."""
+        if self._closed and self._uses == 0:
+            address, self._ptr = self._ptr, None
+            return address
+        return None
+
     def close(self):
-        """Drop the reference. The handle cannot be used afterwards."""
-        address, self._ptr = self._ptr, None
+        """Drop the reference. The handle cannot be passed to a function afterwards.
+
+        If another thread is in a call that uses the handle, the OCaml value is
+        released when that call returns.
+        """
+        with _handle_lock:
+            self._closed = True
+            address = self._take()
         if address:
             _lib.polyglot_release_handle(address)
 
@@ -82,15 +115,22 @@ class _Handle:
         try:
             self.close()
         except Exception:
-            pass  # the interpreter is shutting down
+            pass  # never fully created, or the interpreter is shutting down
 
     def __repr__(self):
-        state = "closed" if self._ptr is None else f"0x{{self._ptr:x}}"
+        state = "closed" if self._closed else f"0x{{self._ptr:x}}"
         return f"<{{_type(self).__name__}} handle {{state}}>"
 
 
+def _unpin(keep):
+    """End the use of every handle that was passed to a call."""
+    for item in keep:
+        if _isinstance(item, _Handle):
+            item._unpin()
+
+
 def _to_slot(desc, value, slot, keep):
-    """Store a Python value in a slot. Buffers it points to are added to keep."""
+    """Store a Python value in a slot. Buffers and handles it uses are added to keep."""
     kind = desc[0]
     if kind == "int":
         slot.i = _check_int(value)
@@ -113,9 +153,11 @@ def _to_ptr(desc, value, keep):
         if not _isinstance(value, desc[1]):
             expected = desc[1].__name__
             raise TypeError(f"expected {{expected}}, got {{_type(value).__name__}}")
-        if value._ptr is None:
-            raise ValueError(f"{{desc[1].__name__}} handle is closed")
-        return value._ptr
+        # Pinned, and referenced from keep, until the call returns: the handle
+        # can then be neither released by close() nor garbage collected
+        address = value._pin()
+        keep.append(value)
+        return address
     if kind == "string":
         if not _isinstance(value, _str):
             raise TypeError(f"expected str, got {{_type(value).__name__}}")
@@ -144,7 +186,7 @@ def _to_ptr(desc, value, keep):
     return ctypes.addressof(buf)
 
 
-def _from_slot(desc, slot):
+def _from_slot(desc, slot, taken=None):
     """Read a Python value out of a slot."""
     kind = desc[0]
     if kind == "int":
@@ -155,18 +197,25 @@ def _from_slot(desc, slot):
         return slot.d
     if kind == "unit":
         return None
-    return _from_ptr(desc, slot.p)
+    return _from_ptr(desc, slot.p, taken)
 
 
-def _from_ptr(desc, address):
-    """Copy the value at a C address into Python objects."""
+def _from_ptr(desc, address, taken=None):
+    """Copy the value at a C address into Python objects.
+
+    Handles found on the way become Python objects, which then own them; each
+    one is also added to the list taken, if given.
+    """
     kind = desc[0]
     if kind == "handle":
-        return desc[1]._wrap(address)
+        handle = desc[1]._wrap(address)
+        if taken is not None:
+            taken.append(handle)
+        return handle
     if kind == "option":
         if not address:
             return None
-        return _from_slot(desc[1], _Slot.from_address(address))
+        return _from_slot(desc[1], _Slot.from_address(address), taken)
     if not address:
         raise ValueError(f"unexpected NULL for a value of kind {{kind}}")
     if kind == "string":
@@ -175,11 +224,50 @@ def _from_ptr(desc, address):
     if kind == "list":
         length = ctypes.c_int64.from_address(address).value
         items = (_Slot * length).from_address(address + _SLOT_SIZE)
-        return [_from_slot(desc[1], items[index]) for index in _range(length)]
+        return [_from_slot(desc[1], items[index], taken) for index in _range(length)]
     if kind == "tuple":
         items = (_Slot * (_len(desc) - 1)).from_address(address)
-        return _tuple(_from_slot(desc[index + 1], items[index]) for index in _range(_len(desc) - 1))
+        return _tuple(
+            _from_slot(desc[index + 1], items[index], taken) for index in _range(_len(desc) - 1)
+        )
     raise TypeError(f"cannot read a value of kind {{kind}}")
+
+
+def _from_result(desc, address):
+    """Like _from_ptr, for a result that contains handles.
+
+    If the conversion fails part of the way, the handles that no Python object
+    owns yet are released, since freeing the result does not release them.
+    """
+    taken = []
+    try:
+        return _from_ptr(desc, address, taken)
+    except BaseException:
+        _drop_handles(desc, address, {{handle._ptr for handle in taken}})
+        raise
+
+
+def _drop_handles(desc, address, owned):
+    """Release the handles in the value at a C address, except those in owned."""
+    kind = desc[0]
+    if not address or kind == "string":
+        return
+    if kind == "handle":
+        if address not in owned:
+            _lib.polyglot_release_handle(address)
+        return
+    if kind == "option":
+        parts = [(desc[1], _Slot.from_address(address))]
+    elif kind == "list":
+        length = ctypes.c_int64.from_address(address).value
+        items = (_Slot * length).from_address(address + _SLOT_SIZE)
+        parts = [(desc[1], items[index]) for index in _range(length)]
+    else:
+        items = (_Slot * (_len(desc) - 1)).from_address(address)
+        parts = [(desc[index + 1], items[index]) for index in _range(_len(desc) - 1)]
+    for part, slot in parts:
+        if part[0] in ("handle", "option", "list", "tuple"):
+            _drop_handles(part, slot.p, owned)
 
 # ------------------------------------------------------------------------------
 '''
@@ -230,6 +318,7 @@ class PythonGenerator:
             "import ctypes",
             "import struct",
             "import sys",
+            "import threading",
             "from pathlib import Path",
             "from typing import Optional, List, Tuple, Any",
             "",
@@ -325,11 +414,11 @@ class PythonGenerator:
         else:
             lines.append(f'    """Call OCaml {func.name} function"""')
 
-        lines.append("    try:")
-
-        # Buffers built for the arguments must stay alive until the call returns
+        # Buffers built for the arguments, and handles passed in them, must stay
+        # alive until the call returns
         if any(self._is_pointer(p.type) for p in c_params):
-            lines.append("        keep: list = []")
+            lines.append("    keep: list = []")
+        lines.append("    try:")
 
         call_args = [self._arg_expr(p) for p in c_params]
         lines.append(f"        result = _lib.ml_{func.name}({', '.join(call_args)})")
@@ -346,16 +435,25 @@ class PythonGenerator:
             lines.append(f"        return _from_ptr({marshal.descriptor(ret)}, result)")
         else:
             # The C side allocated the result; copy it out, then release it
+            convert = "_from_result" if self._has_handle(ret) else "_from_ptr"
             lines.append("        try:")
-            lines.append(f"            return _from_ptr({marshal.descriptor(ret)}, result)")
+            lines.append(f"            return {convert}({marshal.descriptor(ret)}, result)")
             lines.append("        finally:")
             lines.append(f"            _lib.polyglot_free_{marshal.mangle(ret)}(result)")
 
         # Error handling
         lines.append("    except Exception as e:")
         lines.append(f'        raise {error_class}(f"{func.name} failed: {{e}}") from e')
+        if any(self._has_handle(p.type) for p in c_params):
+            lines.append("    finally:")
+            lines.append("        _unpin(keep)")
 
         return lines
+
+    @staticmethod
+    def _has_handle(ir_type: IRType) -> bool:
+        """True if a value of this type is, or contains, a handle."""
+        return any(marshal.is_handle(t) for t in marshal.walk(ir_type))
 
     @staticmethod
     def _is_pointer(ir_type: IRType) -> bool:
@@ -412,7 +510,7 @@ class PythonGenerator:
         # Handle custom types (records, variants)
         if ir_type.kind in (TypeKind.CUSTOM, TypeKind.RECORD, TypeKind.VARIANT):
             # Use the type name as a class name (with capitalization)
-            return ir_type.name.capitalize()
+            return marshal.handle_class(ir_type)
 
         raise ValueError(f"Unsupported type for Python generation: {ir_type}")
 

@@ -242,6 +242,11 @@ for as long as the Python object does, and is released when the object is
 garbage collected or when `user.close()` is called. Passing a handle of the
 wrong type, or a closed one, raises the module's error.
 
+The class is named after the type, capitalized (`user` becomes `User`). A
+trailing underscore is added if that name is a Python keyword or would hide a
+name the module uses, so a type called `none` becomes `None_` and `optional`
+becomes `Optional_`.
+
 ### Variant Types
 
 **OCaml:**

@@ -28,6 +28,8 @@ val oldest : user list -> user option
 val status_of : int -> status
 val status_code : status -> int
 val collect : unit -> unit
+val add_impl : int -> int -> int
+val tagged : int -> (user * string) list
 
 val fail : int -> int
 val fail_list : int -> string list
@@ -87,6 +89,10 @@ let oldest = function
 let status_of n = if n > 0 then Active else Inactive
 let status_code = function Active -> 1 | Inactive -> 0
 let collect () = Gc.compact ()
+let add_impl a b = a + b
+(* every third string is not valid UTF-8, which Python refuses to decode *)
+let tagged n =
+  List.init n (fun i -> ({ name = "u"; age = i }, if i mod 3 = 2 then "\\xff" else "ok"))
 
 let fail n = if n > 0 then failwith "boom" else n
 let fail_list n = if n > 0 then invalid_arg "bad list" else []
@@ -141,6 +147,8 @@ let () =
   Callback.register "status_of" status_of;
   Callback.register "status_code" status_code;
   Callback.register "collect" collect;
+  Callback.register "add_impl" add_impl;
+  Callback.register "tagged" tagged;
   Callback.register "fail" fail;
   Callback.register "fail_list" fail_list;
   Callback.register "not_found" not_found;
@@ -261,6 +269,11 @@ CASES = [
     ("[m.user_name(u) for u in m.users(3)]", ["user0", "user1", "user2"]),
     ("m.user_age(m.oldest(m.users(5)))", 4),
     ("m.oldest([])", None),
+    # Handles that only the argument refers to are kept alive for the call
+    ("m.user_age(m.oldest(m.make_user('u', i) for i in range(50)))", 49),
+    ("[m.user_age(u) for u, tag in m.tagged(2)]", [0, 1]),
+    # "add" and "add_impl" are distinct C symbols
+    ("(m.add(1, 2), m.add_impl(3, 4))", (3, 7)),
     ("(m.status_code(m.status_of(1)), m.status_code(m.status_of(0)))", (1, 0)),
     ("(type(m.make_user('a', 1)).__name__, isinstance(m.status_of(1), m.Status))", ("User", True)),
     # A failed call leaves the module usable
@@ -288,6 +301,7 @@ REJECTED = [
     ("m.fail(1)", 'fail failed: Failure("boom")'),
     ("m.fail_list(1)", 'Invalid_argument("bad list")'),
     ("m.not_found('x')", "not_found failed: Not_found"),
+    ("m.tagged(3)", "tagged failed: 'utf-8' codec can't decode"),
     ("m.missing(1)", "OCaml function 'missing' is not registered"),
     ("m.missing(1)", 'Callback.register "missing" missing'),
 ]
@@ -466,6 +480,41 @@ def test_calls_from_many_threads(bindings):
     assert result.stdout.strip() == "ok"
 
 
+def test_closing_a_handle_another_thread_is_using(bindings):
+    """close() racing with calls either wins (the call is refused) or waits."""
+    result = _evaluate(
+        bindings,
+        """
+        import threading
+
+        outcomes = set()
+
+        def use(users):
+            for user in users:
+                try:
+                    outcomes.add(m.user_age(user) == 7)
+                except m.ShapesError as error:
+                    outcomes.add("closed" if "handle is closed" in str(error) else str(error))
+
+        def close(users):
+            for user in users:
+                user.close()
+
+        for _ in range(20):
+            users = [m.make_user("u", 7) for _ in range(500)]
+            threads = [threading.Thread(target=use, args=(users,)) for _ in range(4)]
+            threads.append(threading.Thread(target=close, args=(users,)))
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        print(sorted(outcomes, key=str))
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() in ("[True, 'closed']", "['closed']", "[True]")
+
+
 def test_returned_values_are_freed(bindings):
     """Repeated calls that return strings, lists and tuples do not grow the process."""
     result = _evaluate(
@@ -484,6 +533,10 @@ def test_returned_values_are_freed(bindings):
                 m.complex([("key", [1, 2, 3])] * 200)
                 m.find_str(5)
                 m.oldest(m.users(100))
+                try:
+                    m.tagged(30)
+                except m.ShapesError:
+                    pass
                 try:
                     m.fail(1)
                 except m.ShapesError:
