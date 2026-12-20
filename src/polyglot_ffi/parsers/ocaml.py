@@ -433,9 +433,10 @@ class OCamlParser:
             inner_type = self._parse_type(inner_type_str, line_num, depth + 1)
             return ir_list(inner_type)
 
+        # Grouping is not nesting, so the depth is passed on unchanged
         inner = _strip_enclosing_parens(type_str)
         if inner != type_str:
-            return self._parse_type(inner, line_num, depth + 1)
+            return self._parse_type(inner, line_num, depth)
 
         # Check for type variables: 'a, 'b, etc.
         if self.TYPE_VAR_PATTERN.match(type_str):

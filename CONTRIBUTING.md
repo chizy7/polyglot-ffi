@@ -135,16 +135,29 @@ polyglot-ffi/
 
 ### Signed Commits
 
-The `master` branch only accepts commits with a verified signature, so a PR with unsigned commits cannot be merged as is. Set up signing once:
+The `master` branch only accepts commits with a verified signature, so a PR with unsigned commits cannot be merged as is.
+
+Set up signing in your clone, using a key of your own. If you don't have one, create it first (`ssh-keygen -t ed25519`), then point Git at its public key:
 
 ```bash
-# Sign with an SSH key (a GPG key also works)
-git config --global gpg.format ssh
-git config --global user.signingkey ~/.ssh/id_ed25519.pub
-git config --global commit.gpgsign true
+# Run inside your clone. This signs with an SSH key; a GPG key also works.
+git config gpg.format ssh
+git config user.signingkey /path/to/your/key.pub
+git config commit.gpgsign true
 ```
 
-Then add the same key to your GitHub account as a **signing key**. See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits). To sign commits you have already pushed, run `git rebase --exec 'git commit --amend --no-edit -S' master` and force-push your branch.
+These settings apply to this repository only. Add `--global` if you want to sign commits everywhere.
+
+Then add the same public key to your GitHub account as a **signing key** (not only as an authentication key). See GitHub's guide on [signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+
+If you have already pushed unsigned commits, replace them with one signed commit. PRs are squash-merged, so nothing is lost, and this keeps every change on your branch, including any made while merging `master`:
+
+```bash
+git fetch https://github.com/chizy7/polyglot-ffi master
+git reset --soft "$(git merge-base HEAD FETCH_HEAD)"
+git commit -S -m "fix(parser): describe your change"
+git push --force-with-lease
+```
 
 ### PR Titles
 

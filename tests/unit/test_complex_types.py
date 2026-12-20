@@ -5,7 +5,7 @@ Tests for parsing complex types: options, lists, tuples, records, and variants.
 import pytest
 
 from polyglot_ffi.ir.types import BOOL, INT, STRING, TypeKind, ir_list, ir_option, ir_tuple
-from polyglot_ffi.parsers.ocaml import OCamlParser, ParseError
+from polyglot_ffi.parsers.ocaml import MAX_TYPE_NESTING, OCamlParser, ParseError
 
 
 class TestOptionTypes:
@@ -156,6 +156,17 @@ class TestTupleTypes:
         signature = "(" * 500 + "int" + ")" * 500
         func = OCamlParser.parse_string(f"val f : {signature} -> int").functions[0]
         assert func.params[0].type == INT
+
+    def test_grouping_at_the_nesting_limit(self):
+        """Parentheses around the innermost type do not push it over the limit."""
+        plain = "int" + " list" * MAX_TYPE_NESTING
+        grouped = "((int))" + " list" * MAX_TYPE_NESTING
+        expected = OCamlParser.parse_string(f"val f : {plain} -> int").functions[0]
+        func = OCamlParser.parse_string(f"val f : {grouped} -> int").functions[0]
+        assert func.params[0].type == expected.params[0].type
+
+        with pytest.raises(ParseError, match="nested more than"):
+            OCamlParser.parse_string(f"val f : {plain} list -> int")
 
     @pytest.mark.parametrize("constructor", ["list", "option"])
     def test_deeply_nested_type_is_a_parse_error(self, constructor):
