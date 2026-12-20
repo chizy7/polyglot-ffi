@@ -506,7 +506,7 @@ class TestHandleLifetime:
         parts = [self.USER, STRING] if handle_first else [STRING, self.USER]
         namespace, released = self.load([], ir_list(ir_tuple(*parts)))
 
-        # [(user 111, "ok"), (user 222, <invalid UTF-8>), (user 333, "ok")]
+        # [(user 111, "ok"), (user 222, <NULL where a string belongs>), (user 333, "ok")]
         slot = namespace["_Slot"]
         buffers = []
 
@@ -515,20 +515,20 @@ class TestHandleLifetime:
             buffers.append(buffer)
             return ctypes.addressof(buffer)
 
-        def pair(address: int, data: bytes) -> int:
+        def pair(address: int, data: bytes | None) -> int:
             buffer = (slot * 2)()
             buffer[0 if handle_first else 1].p = address
-            buffer[1 if handle_first else 0].p = string(data)
+            buffer[1 if handle_first else 0].p = string(data) if data is not None else None
             buffers.append(buffer)
             return ctypes.addressof(buffer)
 
         result = (slot * 4)()
         result[0].i = 3
-        for index, (address, data) in enumerate([(111, b"ok"), (222, b"\xff"), (333, b"ok")]):
+        for index, (address, data) in enumerate([(111, b"ok"), (222, None), (333, b"ok")]):
             result[index + 1].p = pair(address, data)
         namespace["_lib"].ml_call.side_effect = lambda *args: ctypes.addressof(result)
 
-        with pytest.raises(namespace["TestError"], match="codec can't decode"):
+        with pytest.raises(namespace["TestError"], match="unexpected NULL"):
             namespace["call"]()
         gc.collect()
         assert sorted(released) == [111, 222, 333]

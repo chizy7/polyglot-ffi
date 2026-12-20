@@ -19,11 +19,8 @@ class CtypesGenerator:
 
     # Map IR primitive types to Ctypes types
     TYPE_MAP: dict[str, str] = {
-        "string": "(ptr void)",
-        "int": "int64_t",
-        "float": "double",
-        "bool": "bool",
-        "unit": "void",
+        **{name: scalar.ocaml_ctypes for name, scalar in marshal.SCALAR_TYPES.items()},
+        **{name: "(ptr void)" for name in marshal.BUFFERS},
     }
 
     def generate_type_description(self, module: IRModule) -> str:

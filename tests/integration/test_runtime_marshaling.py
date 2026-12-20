@@ -31,6 +31,46 @@ val collect : unit -> unit
 val add_impl : int -> int -> int
 val tagged : int -> (user * string) list
 
+type id = int
+type label = string
+type ids = id list
+type session
+type table = (string, int) Hashtbl.t
+
+val bump : id -> id
+val relabel : label -> label option
+val sum_ids : ids -> id
+val open_session : int -> session
+val session_id : session -> id
+val table_of : (label * id) list -> table
+val table_get : table -> label -> id option
+
+val wide : int64 -> int64
+val narrow : int32 -> int32
+val native : nativeint -> nativeint
+val wides : int64 list -> int64 option
+val mixed : int32 * int64 * nativeint -> nativeint * int64 * int32
+val next_char : char -> char
+val chars : string -> char list
+val implode : char list -> string
+val rev_bytes : bytes -> bytes
+val chunks : bytes list -> (bytes * int32) list
+val digest : string -> bytes
+
+val byte_length : string -> int
+val bad_utf8 : unit -> string
+val with_nul : unit -> string
+
+val lambda : int -> int
+val pass : int -> int
+val sys : int -> int
+val ctypes : int -> int
+val int : float -> int
+val str : int -> string
+val init : int -> int
+val _lib : int -> int
+val _to_ptr : int -> int
+
 val fail : int -> int
 val fail_list : int -> string list
 val not_found : string -> string
@@ -94,6 +134,49 @@ let add_impl a b = a + b
 let tagged n =
   List.init n (fun i -> ({ name = "u"; age = i }, if i mod 3 = 2 then "\\xff" else "ok"))
 
+type id = int
+type label = string
+type ids = id list
+type session = { sid : int; mutable hits : int }
+type table = (string, int) Hashtbl.t
+
+let bump n = n + 1
+let relabel s = if s = "" then None else Some (String.uppercase_ascii s)
+let sum_ids = List.fold_left ( + ) 0
+let open_session sid = { sid; hits = 0 }
+let session_id s = s.hits <- s.hits + 1; s.sid
+let table_of pairs =
+  let t = Hashtbl.create 8 in
+  List.iter (fun (k, v) -> Hashtbl.replace t k v) pairs;
+  t
+let table_get t k = Hashtbl.find_opt t k
+
+let wide n = Int64.add n 1L
+let narrow n = Int32.neg n
+let native n = Nativeint.sub n 1n
+let wides l = match l with [] -> None | _ -> Some (List.fold_left Int64.add 0L l)
+let mixed (a, b, c) = (c, b, a)
+let next_char c = Char.chr ((Char.code c + 1) land 255)
+let chars s = List.init (String.length s) (String.get s)
+let implode l = String.init (List.length l) (List.nth l)
+let rev_bytes b = let n = Bytes.length b in Bytes.init n (fun i -> Bytes.get b (n - 1 - i))
+let chunks l = List.map (fun b -> (b, Int32.of_int (Bytes.length b))) l
+let digest s = Bytes.of_string (Digest.string s)
+
+let byte_length = String.length
+let bad_utf8 () = "ok\\xff\\xfe"
+let with_nul () = "ab\\000cd"
+
+let lambda n = n + 1
+let pass n = n + 2
+let sys n = n + 3
+let ctypes n = n + 4
+let int f = int_of_float f
+let str n = string_of_int n
+let init n = n + 5
+let _lib n = n + 6
+let _to_ptr n = n + 7
+
 let fail n = if n > 0 then failwith "boom" else n
 let fail_list n = if n > 0 then invalid_arg "bad list" else []
 let not_found _ = raise Not_found
@@ -149,6 +232,36 @@ let () =
   Callback.register "collect" collect;
   Callback.register "add_impl" add_impl;
   Callback.register "tagged" tagged;
+  Callback.register "bump" bump;
+  Callback.register "relabel" relabel;
+  Callback.register "sum_ids" sum_ids;
+  Callback.register "open_session" open_session;
+  Callback.register "session_id" session_id;
+  Callback.register "table_of" table_of;
+  Callback.register "table_get" table_get;
+  Callback.register "wide" wide;
+  Callback.register "narrow" narrow;
+  Callback.register "native" native;
+  Callback.register "wides" wides;
+  Callback.register "mixed" mixed;
+  Callback.register "next_char" next_char;
+  Callback.register "chars" chars;
+  Callback.register "implode" implode;
+  Callback.register "rev_bytes" rev_bytes;
+  Callback.register "chunks" chunks;
+  Callback.register "digest" digest;
+  Callback.register "byte_length" byte_length;
+  Callback.register "bad_utf8" bad_utf8;
+  Callback.register "with_nul" with_nul;
+  Callback.register "lambda" lambda;
+  Callback.register "pass" pass;
+  Callback.register "sys" sys;
+  Callback.register "ctypes" ctypes;
+  Callback.register "int" int;
+  Callback.register "str" str;
+  Callback.register "init" init;
+  Callback.register "_lib" _lib;
+  Callback.register "_to_ptr" _to_ptr;
   Callback.register "fail" fail;
   Callback.register "fail_list" fail_list;
   Callback.register "not_found" not_found;
@@ -272,6 +385,45 @@ CASES = [
     # Handles that only the argument refers to are kept alive for the call
     ("m.user_age(m.oldest(m.make_user('u', i) for i in range(50)))", 49),
     ("[m.user_age(u) for u, tag in m.tagged(2)]", [0, 1]),
+    # Type aliases are passed as the type they stand for
+    ("m.bump(41)", 42),
+    ("(m.relabel('abc'), m.relabel(''))", ("ABC", None)),
+    ("m.sum_ids([1, 2, 3])", 6),
+    # Abstract types, and aliases of types that cannot be converted, are handles
+    ("m.session_id(m.open_session(9))", 9),
+    ("type(m.open_session(1)).__name__", "Session"),
+    ("m.table_get(m.table_of([('a', 1), ('b', 2)]), 'b')", 2),
+    ("m.table_get(m.table_of([]), 'b')", None),
+    # Fixed-width integers
+    ("m.wide(2**62)", 2**62 + 1),
+    ("(m.wide(-(2**63)), m.wide(2**63 - 2))", (-(2**63) + 1, 2**63 - 1)),
+    ("(m.narrow(2**31 - 1), m.narrow(-5))", (-(2**31) + 1, 5)),
+    ("(m.native(0), m.native(-(2**63) + 1))", (-1, -(2**63))),
+    ("(m.wides([2**40, 2**40, -1]), m.wides([]))", (2**41 - 1, None)),
+    ("m.mixed((-1, 2**50, 3))", (3, 2**50, -1)),
+    # Characters and bytes
+    ("(m.next_char('a'), m.next_char('\\xff'), m.next_char('\\x00'))", ("b", "\x00", "\x01")),
+    ("m.chars('héllo')", ["h", "Ã", "©", "l", "l", "o"]),
+    ("m.implode(['a', '\\x00', 'b'])", "a\x00b"),
+    ("m.rev_bytes(b'\\x00\\xff\\x01abc')", b"cba\x01\xff\x00"),
+    ("m.rev_bytes(bytearray(b'ab'))", b"ba"),
+    ("m.rev_bytes(b'')", b""),
+    ("m.chunks([b'', b'\\x00\\x00', b'xyz'])", [(b"", 0), (b"\x00\x00", 2), (b"xyz", 3)]),
+    ("(type(m.digest('abc')).__name__, len(m.digest('abc')))", ("bytes", 16)),
+    # Strings are byte sequences: nothing is truncated or refused
+    ("(m.with_nul(), m.byte_length('a\\x00b'))", ("ab\x00cd", 3)),
+    ("m.bad_utf8()", "ok\udcff\udcfe"),
+    ("m.byte_length(m.bad_utf8())", 4),
+    ("m.echo(m.bad_utf8()) == m.bad_utf8()", True),
+    ("m.bad_utf8().encode('utf-8', 'surrogateescape')", b"ok\xff\xfe"),
+    ("[t for u, t in m.tagged(3)]", ["ok", "ok", "\udcff"]),
+    # Names that are Python keywords, or that the generated module uses itself
+    ("(m.lambda_(1), m.pass_(1), m.sys_(1), m.ctypes_(1))", (2, 3, 4, 5)),
+    ("(m.int_(3.7), m.str_(12), m.init(1))", (3, "12", 6)),
+    ("(m._lib_(1), m._to_ptr_(1))", (7, 8)),
+    ("(m.range(3), m.sum(m.range(4)))", ([0, 1, 2], 6)),
+    ("[n for n in ('lambda', 'pass', 'int', 'str') if hasattr(m, n)]", []),
+    ("m.sys is __import__('sys')", True),
     # "add" and "add_impl" are distinct C symbols
     ("(m.add(1, 2), m.add_impl(3, 4))", (3, 7)),
     ("(m.status_code(m.status_of(1)), m.status_code(m.status_of(0)))", (1, 0)),
@@ -301,7 +453,16 @@ REJECTED = [
     ("m.fail(1)", 'fail failed: Failure("boom")'),
     ("m.fail_list(1)", 'Invalid_argument("bad list")'),
     ("m.not_found('x')", "not_found failed: Not_found"),
-    ("m.tagged(3)", "tagged failed: 'utf-8' codec can't decode"),
+    ("m.wide(2**63)", "does not fit in an OCaml int64"),
+    ("m.narrow(2**31)", "does not fit in an OCaml int32"),
+    ("m.native(-(2**63) - 1)", "does not fit in an OCaml nativeint"),
+    ("m.wides([1, 2.0])", "expected int, got float"),
+    ("m.next_char('ab')", "expected one character in the range 0-255"),
+    ("m.next_char('€')", "expected one character in the range 0-255"),
+    ("m.next_char(97)", "expected a one-character str, got int"),
+    ("m.rev_bytes('text')", "expected bytes, got str"),
+    ("m.echo(b'raw')", "expected str, got bytes"),
+    ("m.echo('\\ud800')", "surrogates not allowed"),
     ("m.missing(1)", "OCaml function 'missing' is not registered"),
     ("m.missing(1)", 'Callback.register "missing" missing'),
 ]
@@ -533,10 +694,11 @@ def test_returned_values_are_freed(bindings):
                 m.complex([("key", [1, 2, 3])] * 200)
                 m.find_str(5)
                 m.oldest(m.users(100))
-                try:
-                    m.tagged(30)
-                except m.ShapesError:
-                    pass
+                m.tagged(30)
+                m.rev_bytes(b"x" * 1000)
+                m.chunks([b"abc"] * 50)
+                m.wides([1] * 100)
+                m.table_get(m.table_of([("k", 1)]), "k")
                 try:
                     m.fail(1)
                 except m.ShapesError:

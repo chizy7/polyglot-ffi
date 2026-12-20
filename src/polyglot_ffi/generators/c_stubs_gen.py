@@ -17,7 +17,7 @@ RUNTIME = r"""
 #define PG_UNUSED __attribute__((unused))
 
 /* --- Threads -----------------------------------------------------------------
- * The OCaml runtime runs one thread at a time. ml_init starts it and then
+ * The OCaml runtime runs one thread at a time. polyglot_init starts it and then
  * releases the runtime lock; every wrapper takes the lock for the duration of
  * the call, after registering the calling thread with the runtime if it is new.
  * Calls from several threads are therefore safe, and run one after another.
@@ -40,7 +40,7 @@ static void pg_startup(void) {
 }
 
 /* OCaml runtime initialization - safe to call more than once, from any thread */
-void ml_init(void) {
+void polyglot_init(void) {
     pthread_once(&pg_once, pg_startup);
 }
 
@@ -123,11 +123,8 @@ class CStubGenerator:
 
     # C types used for values at the top level of a function signature
     C_TYPE_MAP: dict[str, str] = {
-        "string": "void*",
-        "int": "int64_t",
-        "float": "double",
-        "bool": "int",
-        "unit": "void",
+        **{name: scalar.c_type for name, scalar in marshal.SCALAR_TYPES.items()},
+        **{name: "void*" for name in marshal.BUFFERS},
     }
 
     def generate_stubs(self, module: IRModule, module_name: str) -> str:
@@ -227,7 +224,7 @@ class CStubGenerator:
             f"typedef struct {{ int64_t len; {SLOT} items[]; }} polyglot_list;",
             "",
             "/* Initialize OCaml runtime - must be called before any other functions */",
-            "void ml_init(void);",
+            "void polyglot_init(void);",
             "",
             "/* Errors: a wrapper that fails (the OCaml function raised, or was never",
             "   registered with Callback.register) returns a zero value and stores a",
@@ -353,15 +350,8 @@ class CStubGenerator:
 
     def _param_to_ocaml(self, name: str, ir_type: IRType) -> str:
         """C expression converting a top-level parameter to an OCaml value."""
-        if ir_type.kind == TypeKind.PRIMITIVE:
-            if ir_type.name == "int":
-                return f"Val_long({name})"
-            if ir_type.name == "float":
-                return f"caml_copy_double({name})"
-            if ir_type.name == "bool":
-                return f"Val_bool({name} != 0)"
-            if ir_type.name == "unit":
-                return "Val_unit"
+        if marshal.is_scalar(ir_type):
+            return marshal.SCALAR_TYPES[ir_type.name].to_ocaml.format(x=name)
         if marshal.is_handle(ir_type):
             return f"*(value*){name}"
         return f"pg_in_{marshal.mangle(ir_type)}(({SLOT}){{.p = {name}}})"
@@ -369,17 +359,10 @@ class CStubGenerator:
     def _return_from_ocaml(self, ir_type: IRType) -> list[str]:
         """C statements converting ml_result and returning it."""
         c_type = self._get_c_type(ir_type)
-        if ir_type.kind == TypeKind.PRIMITIVE:
-            if ir_type.name == "unit":
-                return ["    CAMLreturn0;"]
-            if ir_type.name == "int":
-                expr = "Long_val(ml_result)"
-            elif ir_type.name == "float":
-                expr = "Double_val(ml_result)"
-            elif ir_type.name == "bool":
-                expr = "Bool_val(ml_result)"
-            else:
-                expr = f"pg_out_{marshal.mangle(ir_type)}(ml_result).p"
+        if marshal.is_unit(ir_type):
+            return ["    CAMLreturn0;"]
+        if marshal.is_scalar(ir_type):
+            expr = marshal.SCALAR_TYPES[ir_type.name].from_ocaml.format(v="ml_result")
         elif marshal.is_handle(ir_type):
             expr = "pg_handle_new(ml_result)"
         else:
@@ -409,30 +392,18 @@ class CStubGenerator:
 
     def _in_expr(self, ir_type: IRType, slot: str) -> str:
         """C expression converting a slot to an OCaml value. May allocate."""
-        if ir_type.kind == TypeKind.PRIMITIVE:
-            if ir_type.name == "int":
-                return f"Val_long({slot}.i)"
-            if ir_type.name == "float":
-                return f"caml_copy_double({slot}.d)"
-            if ir_type.name == "bool":
-                return f"Val_bool({slot}.i != 0)"
-            if ir_type.name == "unit":
-                return "Val_unit"
+        if marshal.is_scalar(ir_type):
+            scalar = marshal.SCALAR_TYPES[ir_type.name]
+            return scalar.to_ocaml.format(x=f"{slot}.{scalar.field}")
         if marshal.is_handle(ir_type):
             return f"*(value*){slot}.p"
         return f"pg_in_{marshal.mangle(ir_type)}({slot})"
 
     def _out_expr(self, ir_type: IRType, val: str) -> str:
         """C expression converting an OCaml value to a slot."""
-        if ir_type.kind == TypeKind.PRIMITIVE:
-            if ir_type.name == "int":
-                return f"({SLOT}){{.i = Long_val({val})}}"
-            if ir_type.name == "float":
-                return f"({SLOT}){{.d = Double_val({val})}}"
-            if ir_type.name == "bool":
-                return f"({SLOT}){{.i = Bool_val({val})}}"
-            if ir_type.name == "unit":
-                return f"({SLOT}){{.i = 0}}"
+        if marshal.is_scalar(ir_type):
+            scalar = marshal.SCALAR_TYPES[ir_type.name]
+            return f"({SLOT}){{.{scalar.field} = {scalar.from_ocaml.format(v=val)}}}"
         if marshal.is_handle(ir_type):
             return f"({SLOT}){{.p = pg_handle_new({val})}}"
         return f"pg_out_{marshal.mangle(ir_type)}({val})"
@@ -442,7 +413,7 @@ class CStubGenerator:
         name = marshal.mangle(ir_type)
         head = f"static value pg_in_{name}({SLOT} s) {{"
 
-        if ir_type.kind == TypeKind.PRIMITIVE:  # string
+        if ir_type.kind == TypeKind.PRIMITIVE:  # string or bytes: the same representation
             return [
                 head,
                 "    const polyglot_string* str = (const polyglot_string*)s.p;",
@@ -506,7 +477,7 @@ class CStubGenerator:
         name = marshal.mangle(ir_type)
         head = f"static {SLOT} pg_out_{name}(value v) {{"
 
-        if ir_type.kind == TypeKind.PRIMITIVE:  # string
+        if ir_type.kind == TypeKind.PRIMITIVE:  # string or bytes: the same representation
             return [
                 head,
                 "    mlsize_t len = caml_string_length(v);",

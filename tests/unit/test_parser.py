@@ -4,7 +4,15 @@ Unit tests for OCaml parser.
 
 import pytest
 
-from polyglot_ffi.ir.types import TypeKind
+from polyglot_ffi.ir.types import (
+    INT,
+    STRING,
+    TypeKind,
+    ir_list,
+    ir_option,
+    ir_primitive,
+    ir_tuple,
+)
 from polyglot_ffi.parsers.ocaml import OCamlParser, ParseError
 
 
@@ -121,17 +129,26 @@ val hash : string -> int
         assert module.functions[1].name == "decrypt"
         assert module.functions[2].name == "hash"
 
-    def test_unsupported_type_error(self):
-        """Test that unsupported types are now handled as CUSTOM types."""
+    def test_unknown_type_error(self):
+        """A type that is neither built in nor declared in the file is an error."""
         content = """
 val process : custom_type -> string
 """
-        parser = OCamlParser(content)
+        with pytest.raises(ParseError) as exc_info:
+            OCamlParser(content).parse()
 
-        # Note: custom types are now supported as CUSTOM type kind
-        module = parser.parse()
-        assert len(module.functions) == 1
-        func = module.functions[0]
+        error = exc_info.value
+        assert "Unknown type: 'custom_type'" in error.message
+        assert "parameter 1 of function 'process'" in error.message
+        assert error.context.line == 2
+        assert any("type custom_type" in s for s in error.suggestions)
+
+    def test_declared_type_is_a_custom_type(self):
+        content = """
+type custom_type
+val process : custom_type -> string
+"""
+        func = OCamlParser(content).parse().functions[0]
         assert func.params[0].type.kind == TypeKind.CUSTOM
         assert func.params[0].type.name == "custom_type"
 
@@ -266,15 +283,15 @@ val greet : string -> (** name parameter **) string
         assert module.functions[0].name == "greet"
 
     def test_invalid_parameter_type(self):
-        """Test that invalid parameter types with suggestions raise ParseError."""
+        """A misspelled built-in type is reported with the likely correction."""
         content = """
-val process : unknown_type123 -> string
+val process : str -> string
 """
-        parser = OCamlParser(content)
+        with pytest.raises(ParseError) as exc_info:
+            OCamlParser(content).parse()
 
-        # This should create a CUSTOM type, not raise an error
-        module = parser.parse()
-        assert module.functions[0].params[0].type.kind == TypeKind.CUSTOM
+        assert "Unknown type: 'str'" in exc_info.value.message
+        assert "string" in exc_info.value.suggestions[0]
 
     def test_invalid_return_type_in_function(self):
         """Test error parsing return type."""
@@ -325,3 +342,112 @@ val add : int -> int -> int
 
         assert len(module.functions) == 1
         assert module.functions[0].name == "add"
+
+
+class TestTypeAliasesAndBuiltins:
+    """Aliases are resolved, and every name must be built in or declared."""
+
+    def parse(self, content: str):
+        return OCamlParser(content).parse()
+
+    def test_alias_of_a_primitive_is_resolved(self):
+        module = self.parse("type id = int\nval bump : id -> id\n")
+
+        func = module.functions[0]
+        assert func.params[0].type == INT
+        assert func.return_type == INT
+        assert module.type_definitions == []
+
+    def test_alias_may_be_declared_after_its_use(self):
+        module = self.parse("val bump : id -> id\ntype id = int\n")
+
+        assert module.functions[0].params[0].type == INT
+
+    def test_alias_inside_containers_and_chains(self):
+        content = """
+type id = int
+type ids = id list
+type key = id
+type entry = key * string option
+val f : ids -> entry list -> key option
+"""
+        func = self.parse(content).functions[0]
+
+        assert func.params[0].type == ir_list(INT)
+        assert func.params[1].type == ir_list(ir_tuple(INT, ir_option(STRING)))
+        assert func.return_type == ir_option(INT)
+
+    def test_alias_of_a_record_refers_to_the_record(self):
+        content = """
+type user = { name : string }
+type person = user
+val f : person -> person list
+"""
+        func = self.parse(content).functions[0]
+
+        assert (func.params[0].type.kind, func.params[0].type.name) == (TypeKind.CUSTOM, "user")
+        assert func.return_type.params[0].name == "user"
+
+    def test_alias_in_record_fields_is_resolved(self):
+        module = self.parse("type id = int\ntype user = { uid : id; tags : id list }\n")
+
+        fields = module.type_definitions[0].fields
+        assert fields["uid"] == INT
+        assert fields["tags"] == ir_list(INT)
+
+    @pytest.mark.parametrize("body", ["int array", "(string, int) Hashtbl.t", "Foo.t"])
+    def test_alias_of_an_inexpressible_type_stays_opaque(self, body):
+        """Such a value can still be passed around as a handle."""
+        func = self.parse(f"type table = {body}\nval f : table -> table\n").functions[0]
+
+        assert (func.params[0].type.kind, func.params[0].type.name) == (TypeKind.CUSTOM, "table")
+
+    def test_cyclic_aliases_do_not_loop(self):
+        func = self.parse("type a = b\ntype b = a\nval f : a -> b\n").functions[0]
+
+        assert func.params[0].type.kind == TypeKind.CUSTOM
+
+    def test_abstract_and_parameterless_declarations_are_known(self):
+        content = """
+type t
+type u = U
+type v = V
+and w = W
+val f : t -> u -> v -> w
+"""
+        func = self.parse(content).functions[0]
+
+        assert [p.type.name for p in func.params] == ["t", "u", "v"]
+        assert func.return_type.name == "w"
+
+    @pytest.mark.parametrize(
+        ("name", "expected"),
+        [
+            ("int32", ir_primitive("int32")),
+            ("int64", ir_primitive("int64")),
+            ("nativeint", ir_primitive("nativeint")),
+            ("char", ir_primitive("char")),
+            ("bytes", ir_primitive("bytes")),
+        ],
+    )
+    def test_builtin_types_are_primitives(self, name, expected):
+        func = self.parse(f"val f : {name} -> {name} list\n").functions[0]
+
+        assert func.params[0].type == expected
+        assert func.return_type == ir_list(expected)
+
+    @pytest.mark.parametrize("name", ["int63", "uint", "array", "result", "str"])
+    def test_undeclared_names_are_rejected(self, name):
+        with pytest.raises(ParseError, match=f"Unknown type: '{name}'"):
+            self.parse(f"val f : int -> {name}\n")
+
+    def test_unknown_type_inside_a_container_is_rejected(self):
+        with pytest.raises(ParseError, match="Unknown type: 'thing'"):
+            self.parse("val f : (int * thing option) list -> int\n")
+
+    def test_last_declaration_of_a_repeated_value_wins(self):
+        """OCaml accepts a value declared twice in a signature; the last one counts."""
+        module = self.parse("val f : int -> int\nval g : int -> int\nval f : string -> string\n")
+
+        assert [func.name for func in module.functions] == ["g", "f"]
+        assert module.functions[1].params[0].type == STRING

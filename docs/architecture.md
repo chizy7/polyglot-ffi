@@ -154,7 +154,7 @@ Generates OCaml ctypes bindings:
 #### B. C Stub Generator (`c_stubs_gen.py`)
 
 Generates C wrapper code:
-- **OCaml runtime initialization** (`ml_init()` function with guard)
+- **OCaml runtime initialization** (`polyglot_init()`, safe to call more than once)
 - Proper CAMLparam/CAMLlocal/CAMLreturn macros
 - Type conversions (OCaml ↔ C)
 - Recursive conversion of options, lists and tuples (see [Type Mapping](type-mapping.md))
@@ -164,7 +164,7 @@ Generates C wrapper code:
 #### C. Python Generator (`python_gen.py`)
 
 Generates Python wrapper:
-- **Automatic runtime initialization** (calls `ml_init()` at import)
+- **Automatic runtime initialization** (calls `polyglot_init()` at import)
 - **Platform detection** (macOS .dylib, Linux .so, Windows .dll)
 - Type hints
 - Error handling with custom exceptions
@@ -261,8 +261,8 @@ generated/
 - `CAMLreturnT(type, value)` - Return with GC awareness
 
 ### Python Side
-- `encode('utf-8')` - Convert Python str to bytes
-- `decode('utf-8')` - Convert bytes to Python str
+- `encode('utf-8', 'surrogateescape')` - Convert Python str to bytes
+- `decode('utf-8', 'surrogateescape')` - Convert bytes to Python str, keeping bytes that are not UTF-8
 - Error handling prevents NULL pointer dereferences
 
 ## Extensibility

@@ -12,8 +12,13 @@ from pathlib import Path
 
 from polyglot_ffi.ir.types import (
     BOOL,
+    BYTES,
+    CHAR,
     FLOAT,
     INT,
+    INT32,
+    INT64,
+    NATIVEINT,
     STRING,
     UNIT,
     IRFunction,
@@ -96,6 +101,11 @@ class OCamlParser:
         "float": FLOAT,
         "bool": BOOL,
         "unit": UNIT,
+        "int32": INT32,
+        "int64": INT64,
+        "nativeint": NATIVEINT,
+        "char": CHAR,
+        "bytes": BYTES,
     }
 
     # Pre-compiled regex patterns for performance
@@ -103,17 +113,38 @@ class OCamlParser:
     LIST_PATTERN = re.compile(r"(.+?)\s+list$")
     TYPE_VAR_PATTERN = re.compile(r"^'[a-z]$")
     CUSTOM_TYPE_PATTERN = re.compile(r"^[a-z_][a-z0-9_]*$")
+    # The name in "type t", "type 'a t = ..." or "and t = ..."
+    TYPE_NAME_PATTERN = re.compile(
+        r"^\s*(?:type|and)\s+(?:nonrec\s+)?(?:'\w+\s+|\([^)]*\)\s+)?([a-z_]\w*)", re.MULTILINE
+    )
 
     def __init__(self, content: str, filename: str = "<unknown>"):
         self.content = content
         self.filename = filename
         self.lines = content.split("\n")
+        # Every type the file declares, so that a reference to any other name
+        # is reported instead of being passed through as an opaque value
+        self._declared_types = set(self.TYPE_NAME_PATTERN.findall(content))
+        # "type id = int": alias name -> the type it stands for
+        self._aliases: dict[str, IRType] = {}
 
     def parse(self) -> IRModule:
         """Parse the content and return an IR module."""
         module_name = Path(self.filename).stem
-        functions = self._extract_functions()
+        # Types first: aliases must be known before signatures are resolved
         type_definitions = self._extract_type_definitions()
+        functions = self._extract_functions()
+
+        for func in functions:
+            for param in func.params:
+                param.type = self._resolve_aliases(param.type)
+            func.return_type = self._resolve_aliases(func.return_type)
+        for typedef in type_definitions:
+            typedef.fields = {k: self._resolve_aliases(v) for k, v in typedef.fields.items()}
+            typedef.variants = {
+                k: self._resolve_aliases(v) if v is not None else None
+                for k, v in typedef.variants.items()
+            }
 
         return IRModule(
             name=module_name,
@@ -122,9 +153,20 @@ class OCamlParser:
             doc="",
         )
 
+    def _resolve_aliases(self, ir_type: IRType, seen: tuple[str, ...] = ()) -> IRType:
+        """Replace every reference to a type alias with the type it stands for."""
+        if ir_type.kind == TypeKind.CUSTOM and ir_type.name in self._aliases:
+            if ir_type.name in seen:  # "type a = b" and "type b = a": leave it opaque
+                return ir_type
+            return self._resolve_aliases(self._aliases[ir_type.name], seen + (ir_type.name,))
+        if ir_type.params:
+            params = [self._resolve_aliases(param, seen) for param in ir_type.params]
+            return IRType(kind=ir_type.kind, name=ir_type.name, params=params)
+        return ir_type
+
     def _extract_functions(self) -> list[IRFunction]:
         """Extract all function signatures from the file."""
-        functions = []
+        functions: list[IRFunction] = []
         i = 0
 
         while i < len(self.lines):
@@ -134,6 +176,9 @@ class OCamlParser:
             if line.startswith("val "):
                 func, doc, lines_consumed = self._parse_function(self.lines[i:], i + 1)
                 if func:
+                    # OCaml lets a signature declare a value twice; the last
+                    # declaration is the one that counts
+                    functions = [f for f in functions if f.name != func.name]
                     functions.append(func)
                 i += lines_consumed
             else:
@@ -209,8 +254,13 @@ class OCamlParser:
                 # Variant type
                 return self._parse_variant_type(type_name, type_body, start_line), lines_consumed
             else:
-                # Type alias - parse for validation, but skip (no special handling needed)
-                self._parse_type(type_body, start_line)
+                # Type alias: signatures that use it are generated for the type
+                # it stands for. An alias of something this parser cannot
+                # express (int array, Foo.t) stays an opaque named type.
+                try:
+                    self._aliases[type_name] = self._parse_type(type_body, start_line)
+                except ParseError:
+                    pass
                 return None, lines_consumed
 
         except ParseError as e:
@@ -447,8 +497,22 @@ class OCamlParser:
         # Check for custom named types (records, variants, or type aliases)
         # These are identifiers that don't match primitives
         if self.CUSTOM_TYPE_PATTERN.match(type_str):
-            # This is a custom type reference
-            # We'll create it as a CUSTOM type kind
+            if type_str not in self._declared_types:
+                suggestions = [s for s in suggest_type_fix(type_str) if s.startswith("Did you")]
+                suggestions.append(
+                    f"If '{type_str}' is your own type, declare it in this file: type {type_str}"
+                )
+                suggestions.append(
+                    "Built-in types: int, float, bool, string, bytes, char, unit, "
+                    "int32, int64, nativeint"
+                )
+                raise ParseError(
+                    message=f"Unknown type: '{type_str}'",
+                    file_path=Path(self.filename) if self.filename != "<unknown>" else None,
+                    line=line_num,
+                    suggestions=suggestions,
+                )
+            # A reference to a type declared in this file
             return IRType(kind=TypeKind.CUSTOM, name=type_str)
 
         # If we reach here, it's an unsupported type
