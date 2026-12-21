@@ -1,6 +1,6 @@
 # Type Mapping Reference
 
-**Version:** v0.5.1
+**Version:** v0.6.0
 
 Complete guide to type mappings across languages in Polyglot FFI.
 

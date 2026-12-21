@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Version:** v0.5.1
+**Version:** v0.6.0
 
 Polyglot FFI uses a multi-stage pipeline to generate FFI bindings:
 
@@ -176,7 +176,7 @@ Generates Python wrapper:
 Generates build configuration:
 - `dune` - Library and rule definitions with threading support
 - `dune-project` - Project metadata
-- **Shared library creation** - one rule; OCaml links the library (`ocamlfind ocamlopt -output-obj`)
+- **Shared library creation** - one rule; OCaml links the library (`ocamlfind ocamlopt -output-obj`, with the position-independent runtime)
 - **Sources read in place** - `copy_files#` brings `<module>.ml` and `.mli` from the source directory
 - **OCaml library support** - the libraries of `polyglot.toml` are passed to `ocamlfind`, which supplies their C link flags
 
@@ -284,9 +284,9 @@ generated/
 
 ## Testing Strategy
 
-**Current Status (v0.5.1):**
-- **364 tests passing**
-- **71% code coverage** (20 modules at 100%)
+**Current Status (v0.6.0):**
+- **Over 1000 tests passing**, 170 of which build and run generated bindings with a real OCaml toolchain
+- **99% code coverage**
 - **Comprehensive test suite** covering all components
 
 **Test Categories:**

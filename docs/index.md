@@ -185,26 +185,15 @@ Proper memory management:
 - String ownership handled
 - GC-safe conversions
 
-### Release Highlights (v0.5.0)
+### Current Release (v0.6.0)
 
-- **OCaml Runtime Initialization** - Automatic initialization fixes Python integration
-- **Platform Detection** - Works on macOS (.dylib), Linux (.so), Windows (.dll)
-- **Build System Improvements** - Threading support, reduced warnings
-- **All Type Tests Working** - Complete Python FFI integration across all types
+- **One marshaling scheme for every type** - options, lists, tuples, records and variants nest freely, as parameters and results
+- **More types** - `bytes`, `char`, `int32`, `int64`, `nativeint`, labelled and optional arguments
+- **Safer runtime** - OCaml exceptions become Python exceptions, calls are safe from any thread, values are kept alive across garbage collections
+- **Documentation carried over** - `(** ... *)` comments become Python docstrings and C header comments
+- **`polyglot.toml` is followed** - several source files, glob patterns, per-target output directories, `generate --build`
 
-### Current Release (v0.5.1)
-
-- Enhanced test coverage (71% coverage, 364 tests, 20 modules at 100%)
-- Comprehensive edge case testing
-- Improved test organization and maintainability
-- All core modules fully tested
-
-### Previous Release (v0.4.0)
-
-- Shell completions (Bash, Zsh, Fish)
-- Rich error messages with suggestions
-- CLI with progress indicators
-- Watch mode for auto-regeneration
+Bindings must be regenerated after upgrading. See the [changelog](CHANGELOG.md) for everything that changed.
 
 ## Architecture Overview
 
