@@ -5,6 +5,7 @@ Tests for naming utilities.
 import pytest
 
 from polyglot_ffi.utils.naming import (
+    safe_parameter_name,
     sanitize_for_c,
     sanitize_for_dune,
     sanitize_for_python,
@@ -102,3 +103,41 @@ class TestSanitizeModuleName:
         """Test that mixed case is preserved."""
         # Note: OCaml modules are typically capitalized, but we preserve input
         assert sanitize_module_name("MyModule") == "MyModule"
+
+
+class TestSafeParameterName:
+    """Labels become parameter names that are valid in C and Python."""
+
+    @pytest.mark.parametrize(
+        ("label", "expected"),
+        [
+            ("x", "x"),
+            ("user_id", "user_id"),
+            ("from", "from_"),  # Python keyword
+            ("lambda", "lambda_"),
+            ("int", "int_"),  # C keyword
+            ("register", "register_"),
+            ("value", "value_"),  # the OCaml runtime's C type
+            ("result", "result_"),  # local variables of the generated code
+            ("keep", "keep_"),
+            ("e", "e_"),
+            ("x'", "x_prime"),
+            ("_x", "x"),
+            ("__lib", "lib"),
+            ("_", "arg"),
+            ("_int", "int_"),
+            ("pg_enter", "pg_enter_"),  # names the generated C code uses
+            ("pg_call_f", "pg_call_f_"),
+            ("ml_f", "ml_f_"),
+            ("caml_named_value", "caml_named_value_"),
+            ("polyglot_init", "polyglot_init_"),
+            ("int64_t", "int64_t_"),  # typedefs
+            ("size_t", "size_t_"),
+            ("intnat", "intnat_"),
+            ("malloc", "malloc_"),
+            ("target", "target"),
+            ("page", "page"),
+        ],
+    )
+    def test_safe_parameter_name(self, label, expected):
+        assert safe_parameter_name(label) == expected

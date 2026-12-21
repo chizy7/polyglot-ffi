@@ -202,7 +202,8 @@ def handle_class(ir_type: IRType) -> str:
     that does not start with a letter is prefixed ("_state" -> "T_state") so
     that it cannot clash with the module's private names.
     """
-    name = ir_type.name.capitalize()
+    # A qualified name or a prime is not valid in an identifier: Hashtbl.t -> Hashtbl_t
+    name = ir_type.name.replace(".", "_").replace("'", "_prime").capitalize()
     if not name[:1].isalpha():
         name = "T" + name
     if keyword.iskeyword(name) or name in _RESERVED_CLASS_NAMES:

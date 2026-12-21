@@ -71,6 +71,43 @@ val init : int -> int
 val _lib : int -> int
 val _to_ptr : int -> int
 
+(* Layouts and constructs the parser has to cope with.
+   val commented_out : int -> int
+   (* nested comment with a "*)" string *) *)
+val labelled : x:int -> y:string -> string
+val optional :
+  ?scale:int ->
+  int ->
+  int
+val reformatted
+  : int
+  -> string
+  -> (int * string) list [@@ocaml.warning "-32"]
+val f' : int -> int  (* primes are valid in OCaml names *)
+
+val to_array : int list -> int array val array_sum : int array -> int
+val std_types : String.t -> Int.t -> Bool.t
+type 'a box = { mutable v : 'a }
+type shape =
+  | Circle of float
+  | Square
+and pen = {
+  width : int; (* in pixels; a comment with a semicolon *)
+  shape : shape;
+}
+val box : int -> int box
+val unbox : int box -> int
+val make_pen : int -> shape option -> pen
+val pen_width : pen -> int
+val circle : float -> shape
+val either : int -> (int, string) result
+val either_ok : (int, string) result -> bool
+external identity : int -> int = "%identity"
+module Inner : sig
+  val not_bound : int -> int
+end
+val version : string
+
 val fail : int -> int
 val fail_list : int -> string list
 val not_found : string -> string
@@ -177,6 +214,27 @@ let init n = n + 5
 let _lib n = n + 6
 let _to_ptr n = n + 7
 
+let labelled ~x ~y = y ^ string_of_int x
+let optional ?(scale = 10) n = n * scale
+let reformatted n s = List.init n (fun i -> (i, s))
+let f' n = n - 1
+let to_array = Array.of_list
+let array_sum = Array.fold_left ( + ) 0
+let std_types s n = String.length s = n
+type 'a box = { mutable v : 'a }
+type shape = Circle of float | Square
+and pen = { width : int; shape : shape }
+let box v = { v }
+let unbox b = b.v
+let make_pen width shape = { width; shape = Option.value shape ~default:Square }
+let pen_width p = p.width
+let circle r = Circle r
+let either n = if n >= 0 then Ok n else Error "negative"
+let either_ok = Result.is_ok
+external identity : int -> int = "%identity"
+module Inner = struct let not_bound n = n end
+let version = "1.0"
+
 let fail n = if n > 0 then failwith "boom" else n
 let fail_list n = if n > 0 then invalid_arg "bad list" else []
 let not_found _ = raise Not_found
@@ -262,6 +320,21 @@ let () =
   Callback.register "init" init;
   Callback.register "_lib" _lib;
   Callback.register "_to_ptr" _to_ptr;
+  Callback.register "labelled" labelled;
+  Callback.register "optional" optional;
+  Callback.register "reformatted" reformatted;
+  Callback.register "f'" f';
+  Callback.register "to_array" to_array;
+  Callback.register "array_sum" array_sum;
+  Callback.register "std_types" std_types;
+  Callback.register "box" box;
+  Callback.register "unbox" unbox;
+  Callback.register "make_pen" make_pen;
+  Callback.register "pen_width" pen_width;
+  Callback.register "circle" circle;
+  Callback.register "either" either;
+  Callback.register "either_ok" either_ok;
+  Callback.register "identity" identity;
   Callback.register "fail" fail;
   Callback.register "fail_list" fail_list;
   Callback.register "not_found" not_found;
@@ -385,6 +458,24 @@ CASES = [
     # Handles that only the argument refers to are kept alive for the call
     ("m.user_age(m.oldest(m.make_user('u', i) for i in range(50)))", 49),
     ("[m.user_age(u) for u, tag in m.tagged(2)]", [0, 1]),
+    # Labels name the Python parameters; an optional argument is an Optional
+    ("m.labelled(x=1, y='n')", "n1"),
+    ("m.labelled(2, 'n')", "n2"),
+    ("(m.optional(None, 3), m.optional(scale=2, arg1=3))", (30, 6)),
+    # Declarations spread over several lines, sharing a line, or with attributes
+    ("m.reformatted(2, 'a')", [(0, "a"), (1, "a")]),
+    ("m.array_sum(m.to_array([1, 2, 3]))", 6),
+    ("m.f_prime(10)", 9),
+    ("m.std_types('abc', 3)", True),
+    ("m.identity(7)", 7),
+    # Parameterised, mutually recursive and built-in opaque types are handles
+    ("m.unbox(m.box(5))", 5),
+    ("(type(m.box(1)).__name__, type(m.to_array([])).__name__)", ("Box", "Array")),
+    ("m.pen_width(m.make_pen(4, m.circle(1.5)))", 4),
+    ("m.pen_width(m.make_pen(2, None))", 2),
+    ("(m.either_ok(m.either(1)), m.either_ok(m.either(-1)))", (True, False)),
+    # Comments, nested modules and constants produce no bindings
+    ("[n for n in ('commented_out', 'not_bound', 'version') if hasattr(m, n)]", []),
     # Type aliases are passed as the type they stand for
     ("m.bump(41)", 42),
     ("(m.relabel('abc'), m.relabel(''))", ("ABC", None)),
@@ -453,6 +544,8 @@ REJECTED = [
     ("m.fail(1)", 'fail failed: Failure("boom")'),
     ("m.fail_list(1)", 'Invalid_argument("bad list")'),
     ("m.not_found('x')", "not_found failed: Not_found"),
+    ("m.array_sum(m.box(1))", "expected Array, got Box"),
+    ("m.labelled(x='1', y='n')", "expected int, got str"),
     ("m.wide(2**63)", "does not fit in an OCaml int64"),
     ("m.narrow(2**31)", "does not fit in an OCaml int32"),
     ("m.native(-(2**63) - 1)", "does not fit in an OCaml nativeint"),

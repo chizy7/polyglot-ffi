@@ -252,6 +252,11 @@ def generate(
 
             console.print(f"\n[dim]Generated {len(result.get('functions', []))} function(s)[/dim]")
 
+        from rich.markup import escape
+
+        for warning in result.get("warnings", []):
+            console.print(f"[yellow]Warning:[/yellow] {escape(warning)}")
+
     except Exception as e:
         # Check if it's a polyglot-ffi error with rich formatting
         from polyglot_ffi.utils.errors import PolyglotFFIError

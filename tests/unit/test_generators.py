@@ -577,3 +577,33 @@ class TestNames:
         ]
         with pytest.raises(GenerationError, match="would both become the Python class 'T_x'"):
             PythonGenerator().generate(IRModule(name="m", functions=functions), "m")
+
+
+class TestNamesFromTheParser:
+    """Names that are not identifiers in C or Python."""
+
+    def module(self):
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+
+        return parse_mli_string(
+            "type t'\n"
+            "val f' : x:int -> ?from:string -> t' -> (string, int) Hashtbl.t\n"
+            "val g : Buffer.t -> int array\n"
+        )
+
+    def test_c_uses_the_ocaml_name_only_for_the_lookup(self):
+        stubs = CStubGenerator().generate_stubs(self.module(), "m")
+
+        assert "void* ml_f_prime(int64_t x, void* from_, void* arg2) {" in stubs
+        assert 'closure = caml_named_value("f\'");' in stubs
+        assert "OCaml function 'f'' is not registered" in stubs
+        assert "Callback.register \\\"f'\\\" f'" in stubs
+
+    def test_python_names_and_handle_classes(self):
+        wrapper = PythonGenerator().generate(self.module(), "m")
+
+        assert "def f_prime(x: int, from_: Optional[str], arg2: T_prime) -> Hashtbl_t:" in wrapper
+        assert "def g(input: Buffer_t) -> Array:" in wrapper
+        for name in ("T_prime", "Hashtbl_t", "Buffer_t", "Array"):
+            assert f"class {name}(_Handle):" in wrapper
+        compile(wrapper, "m_py.py", "exec")

@@ -119,6 +119,14 @@ def generate_bindings(
                 f"  - {func.name}: {' -> '.join(str(p.type) for p in func.params)} -> {func.return_type}"  # noqa: E501
             )
 
+    warnings = list(ir_module.warnings)
+    if not ir_module.functions:
+        warnings.append(
+            "no functions found: the file declares no 'val' that can be bound, "
+            "so the generated bindings are empty"
+        )
+    # The warnings are returned for the caller to report (see "warnings" below)
+
     # Reject types that cannot be marshaled before anything is written
     check_module(ir_module)
 
@@ -206,6 +214,7 @@ def generate_bindings(
         "success": True,
         "module_name": module_name,
         "functions": [f.name for f in ir_module.functions],
+        "warnings": warnings,
         "files": generated_files,
         "output_dir": str(output_path),
     }

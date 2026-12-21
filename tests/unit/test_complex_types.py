@@ -126,7 +126,7 @@ class TestTupleTypes:
         ("signature", "message"),
         [
             ("(int -> int) -> int list -> int list", "Unsupported higher-order"),
-            ("int -> (int, string) result", "Unsupported multi-argument"),
+            ("int -> (int, string) pair", "Unsupported multi-argument"),
             ("int -> (int * string", "Unbalanced parentheses"),
             ("int) -> (string", "Unbalanced parentheses"),
             ("int ** bool -> string", "Unsupported type"),
@@ -140,10 +140,10 @@ class TestTupleTypes:
 
     @pytest.mark.parametrize("signature", ["(int) * (string)", "((int) * (string))"])
     def test_value_with_parenthesised_tuple_is_not_unbalanced(self, signature):
-        """Balanced parentheses are not reported as unbalanced."""
-        with pytest.raises(ParseError, match="at least one parameter and return type") as error:
-            OCamlParser.parse_string(f"\nval f : {signature}")
-        assert error.value.context.line == 2
+        """Balanced parentheses are not reported as unbalanced; a constant is skipped."""
+        module = OCamlParser.parse_string(f"\nval f : {signature}")
+        assert module.functions == []
+        assert module.warnings == ["line 2: 'f' is a value, not a function; skipped"]
 
     def test_grouped_signature_with_parenthesised_parameters(self):
         """Only parentheses that wrap the whole signature are removed."""
@@ -449,7 +449,7 @@ class TestErrorCases:
 
     def test_invalid_option_syntax(self):
         """Test error on invalid option syntax."""
-        code = "val bad : option string"  # Wrong order
+        code = "val bad : int -> option string"  # Wrong order
         parser = OCamlParser(code, "test.mli")
 
         with pytest.raises(ParseError):

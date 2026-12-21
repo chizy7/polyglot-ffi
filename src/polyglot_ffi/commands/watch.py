@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
@@ -19,6 +20,12 @@ from polyglot_ffi.core.config import load_config
 from polyglot_ffi.utils.errors import ConfigurationError
 
 console = Console()
+
+
+def report_warnings(result: dict[str, Any]) -> None:
+    """Print the warnings of a generation run, such as declarations that were skipped."""
+    for warning in result.get("warnings", []):
+        console.print(f"[yellow]Warning:[/yellow] {escape(warning)}")
 
 
 class SourceFileHandler(FileSystemEventHandler):
@@ -157,6 +164,7 @@ def watch_files(
             stats["successes"] += 1
 
             console.print(f"[green]✓[/green] Regenerated {len(result['files'])} file(s)")
+            report_warnings(result)
 
             # Run build if requested
             if build and result["success"]:

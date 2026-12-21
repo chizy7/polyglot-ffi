@@ -10,7 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - OCaml `bytes` (Python `bytes`), `char` (one-character `str`), `int32`, `int64` and `nativeint` (`int`) are supported as parameters and results, including inside options, lists and tuples (#62, #64)
 
+- Labelled arguments (`x:int`) name the Python parameter, and optional arguments (`?x:int`) are passed as `Optional[T]` (#70)
+- `external` declarations are bound like `val` declarations (#70)
+- Types that cannot be converted are passed as opaque handles instead of being rejected: `int array`, `'a ref`, `('a, 'b) result`, `exn`, types from other modules (`Buffer.t`, `(string, int) Hashtbl.t`), and types with parameters declared in the file. `String.t`, `Int.t` and the other standard library names for built-in types are understood (#70)
+- `generate` prints a warning, with the line number, for each declaration it recognises but cannot bind (nested modules, classes, `include`, constants, operators), and when a file yields no functions at all (#70)
+
 ### Changed
+- The `.mli` parser was rewritten to work on declarations instead of lines. A constant such as `val version : string` is now skipped with a warning; before, it was a parse error
 - The runtime start function exported by the generated C stubs is now `polyglot_init` (was `ml_init`), so that it cannot clash with an OCaml function called `init`
 - A function whose name is a Python keyword, or a name the generated module uses itself (`sys`, `int`, `str`, ...), gets a trailing underscore in Python: `val lambda` is called as `lambda_` (#63)
 - A type that is neither built in nor declared in the `.mli` is now a parse error (`Unknown type`). Before, it was silently treated as an opaque pointer; declare abstract types explicitly with `type name` (#62)
@@ -40,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated bindings can be called from several Python threads; each call registers its thread with the OCaml runtime and holds the runtime lock (#65)
 - Strings are passed with their length, so embedded NUL bytes survive the round trip
 - An OCaml `string` that is not valid UTF-8 no longer raises: the bytes are kept in the Python `str` (`surrogateescape`) and are passed back to OCaml unchanged (#64)
+- Declarations may be laid out in any way: a signature split before or after `->` or `:`, records and variants over several lines, a leading `|`, several declarations on one line, tabs (#66)
+- Comments, attributes (`[@@deprecated "..."]`) and string literals are skipped before parsing, so a commented-out `val` no longer produces a binding, and a `;` or `|` inside a comment no longer breaks a type definition (#67)
+- Declarations inside a nested `module ... : sig ... end` are no longer bound as if they were at the top level (#70)
+- Types joined with `and` are no longer dropped; `mutable` fields, type parameters (`type 'a box`), a single constructor (`type s = A`), GADT-style constructors, `private`, polymorphic variants, and names with a prime (`f'`) are accepted (#70)
 - Type aliases (`type id = int`) are generated as the type they stand for instead of as an opaque pointer, which crashed when called (#62)
 - Function names that are Python keywords no longer make the generated module a syntax error, and names such as `sys` or `_lib` no longer replace what the module relies on (#63)
 - A module called `value` or `type` no longer defines an exception class that hides the builtin `ValueError` or `TypeError`; the class gets a trailing underscore (#63)
