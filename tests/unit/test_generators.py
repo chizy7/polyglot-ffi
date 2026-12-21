@@ -607,3 +607,91 @@ class TestNamesFromTheParser:
         for name in ("T_prime", "Hashtbl_t", "Buffer_t", "Array"):
             assert f"class {name}(_Handle):" in wrapper
         compile(wrapper, "m_py.py", "exec")
+
+
+class TestDocumentation:
+    """Documentation from the .mli is written into the generated code (#69)."""
+
+    SOURCE = (
+        '(** Shapes: a "demo" module. *)\n'
+        "\n"
+        "(** A user.\n"
+        "\n"
+        "    Has a name. *)\n"
+        "type user\n"
+        "\n"
+        "val greet : string -> string\n"
+        '(** Greet someone. Ends with a quote: "hi" *)\n'
+        "\n"
+        '(** A backslash \\n, triple """quotes""" and a comment end */.\n'
+        "\n"
+        "    @param x the number *)\n"
+        "val add : int -> int -> user\n"
+        "\n"
+        "val plain : int -> int\n"
+    )
+
+    def module(self):
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+
+        return parse_mli_string(self.SOURCE)
+
+    def test_python_docstrings_hold_the_text_exactly(self):
+        """Whatever the comment contains, Python reads back the same text."""
+        import ast
+
+        wrapper = PythonGenerator().generate(self.module(), "shapes")
+        tree = ast.parse(wrapper)
+        found = {
+            node.name: ast.get_docstring(node)
+            for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+        }
+
+        assert ast.get_docstring(tree) == 'Shapes: a "demo" module.'
+        assert found["greet"] == 'Greet someone. Ends with a quote: "hi"'
+        assert found["add"] == (
+            'A backslash \\n, triple """quotes""" and a comment end */.\n\n@param x the number'
+        )
+        assert found["plain"] == "Call OCaml plain function"
+        assert found["User"] == "A user.\n\nHas a name.\n\nHandle to an OCaml value of type user"
+
+    def test_python_docstring_layout(self):
+        wrapper = PythonGenerator().generate(self.module(), "shapes")
+
+        assert '    """Call OCaml plain function"""\n' in wrapper
+        assert (
+            "class User(_Handle):\n"
+            '    """A user.\n'
+            "\n"
+            "    Has a name.\n"
+            "\n"
+            "    Handle to an OCaml value of type user\n"
+            '    """\n'
+        ) in wrapper
+
+    def test_module_without_documentation_has_no_docstring(self):
+        import ast
+
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+
+        wrapper = PythonGenerator().generate(parse_mli_string("val f : int -> int\n"), "m")
+        assert ast.get_docstring(ast.parse(wrapper)) is None
+
+    def test_c_header_comments(self):
+        header = CStubGenerator().generate_header(self.module(), "shapes")
+
+        assert (
+            '\n/* Greet someone. Ends with a quote: "hi" */\nvoid* ml_greet(void* input);\n'
+            in header
+        )
+        assert (
+            '\n/* A backslash \\n, triple """quotes""" and a comment end * /.\n'
+            " *\n"
+            " * @param x the number\n"
+            " */\n"
+            "void* ml_add(int64_t input, int64_t arg1);\n"
+        ) in header
+        # An undocumented function gets no comment, and no comment is left open
+        assert "\nint64_t ml_plain(int64_t input);" in header
+        assert header.count("/*") == header.count("*/")

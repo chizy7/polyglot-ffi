@@ -13,6 +13,8 @@ The parser works in three steps:
 """
 
 import re
+import textwrap
+from dataclasses import dataclass
 from pathlib import Path
 
 from polyglot_ffi.ir.types import (
@@ -197,16 +199,18 @@ def _bracket_end(text: str, start: int) -> int:
     return len(text)
 
 
-def strip_comments(content: str) -> str:
+def scan(content: str) -> tuple[str, list[tuple[int, int, str]]]:
     """
-    Blank out everything that is not part of a declaration.
+    Separate declarations from everything else.
 
-    Comments (including doc comments), attributes such as ``[@@deprecated]``,
-    the contents of string literals and the ``;;`` separator are replaced by
-    spaces. Newlines are kept, so every remaining character is at its original
-    line and column.
+    Returns the content with comments, attributes such as ``[@@deprecated]``,
+    the contents of string literals and the ``;;`` separator replaced by
+    spaces, and the documentation comments found on the way as
+    (start, end, text). Newlines are kept, so every remaining character is at
+    its original line and column.
     """
     out = []
+    docs: list[tuple[int, int, str]] = []
     index = 0
     while index < len(content):
         if content.startswith("(*", index):
@@ -214,6 +218,14 @@ def strip_comments(content: str) -> str:
             if end is None:
                 line = content.count("\n", 0, index) + 1
                 raise ParseError("Comment is never closed", line=line)
+            # (** ... *) documents a declaration; (**) and (*** ... *) do not
+            if content.startswith("(**", index) and content[index + 3 : index + 4] not in (
+                "*",
+                ")",
+            ):
+                text = _clean_doc(content[index + 3 : end - 2])
+                if text:
+                    docs.append((index, end, text))
             out.append(_blank(content, index, end))
         elif content[index] == '"':
             end = _string_end(content, index)
@@ -231,7 +243,40 @@ def strip_comments(content: str) -> str:
             out.append(content[index])
             end = index + 1
         index = end
-    return "".join(out)
+    return "".join(out), docs
+
+
+def strip_comments(content: str) -> str:
+    """Blank out everything that is not part of a declaration (see scan)."""
+    return scan(content)[0]
+
+
+def _clean_doc(text: str) -> str:
+    """The text of a documentation comment, without the layout of the source file."""
+    lines = text.strip().split("\n")
+    rest = textwrap.dedent("\n".join(lines[1:])).split("\n") if len(lines) > 1 else []
+    return "\n".join(line.rstrip() for line in [lines[0], *rest]).strip()
+
+
+@dataclass
+class _Item:
+    """One declaration: its keyword, the text after it, and where it is."""
+
+    kind: str  # the keyword; "and" is replaced by the kind it continues
+    text: str
+    line: int
+    start: int  # offset of the keyword
+    end: int  # offset just past the last character of the declaration
+    depth: int  # 0 at the top level, more inside a nested signature
+    doc: str = ""
+
+
+def _ends_with_constructor(item: _Item | None) -> bool:
+    """True for a variant type, whose last line ends with a constructor."""
+    if item is None or item.kind != "type":
+        return False
+    body = item.text.rstrip()
+    return "|" in body and not body.endswith("}")
 
 
 # Deeper nesting than this is reported as a ParseError instead of a RecursionError.
@@ -335,31 +380,42 @@ class OCamlParser:
         module_name = Path(self.filename).stem
         self.warnings = []
         self._local_modules = set()
-        self._clean = strip_comments(self.content)
-        items = self._split_items(self._clean)
+        self._clean, doc_comments = scan(self.content)
+        all_items = self._split_items(self._clean)
+        module_doc = self._attach_docs(all_items, doc_comments, self._clean)
+        items = [
+            item
+            for item in all_items
+            if item.depth == 0 and item.kind in ("val", "external", "type")
+        ]
 
         # Types first: every declared name, then the definitions (aliases must
         # be known before signatures are resolved)
-        type_items = [(text, line) for kind, text, line in items if kind == "type"]
-        headers = [(self._parse_type_header(text, line), line) for text, line in type_items]
+        type_items = [item for item in items if item.kind == "type"]
+        headers = [(self._parse_type_header(item.text, item.line), item) for item in type_items]
         self._declared_types = {header[0] for header, _ in headers}
         type_definitions = []
-        for (name, has_params, body), line in headers:
-            typedef = self._parse_type_definition(name, has_params, body, line)
+        type_docs: dict[str, str] = {}
+        for (name, has_params, body), item in headers:
+            if item.doc:
+                type_docs[name] = item.doc
+            typedef = self._parse_type_definition(name, has_params, body, item.line)
             if typedef:
+                typedef.doc = item.doc
                 type_definitions.append(typedef)
 
         functions: list[IRFunction] = []
-        for kind, text, line in items:
-            if kind not in ("val", "external"):
+        for item in items:
+            if item.kind not in ("val", "external"):
                 continue
             # OCaml lets a signature declare a value twice; the last declaration
             # is the one that counts, even if it cannot be bound
-            declared = re.match(rf"\s*({LOWER_NAME})\s*:", text)
+            declared = re.match(rf"\s*({LOWER_NAME})\s*:", item.text)
             if declared:
                 functions = [f for f in functions if f.ocaml_name != declared.group(1)]
-            func = self._parse_function(kind, text, line)
+            func = self._parse_function(item.kind, item.text, item.line)
             if func:
+                func.doc = item.doc
                 functions.append(func)
         self._make_names_unique(functions)
 
@@ -378,9 +434,64 @@ class OCamlParser:
             name=module_name,
             functions=functions,
             type_definitions=type_definitions,
-            doc="",
+            doc=module_doc,
             warnings=list(self.warnings),
+            type_docs=type_docs,
         )
+
+    @staticmethod
+    def _attach_docs(
+        items: list[_Item], doc_comments: list[tuple[int, int, str]], clean: str
+    ) -> str:
+        """
+        Give each documentation comment to the declaration it describes.
+
+        A comment belongs to a declaration it touches: the one that ends on the
+        line above it (or on its own line), or the one that starts on the line
+        below it. A blank line separates them. When it touches one on each
+        side, it documents the one above, unless that one is already
+        documented or does not end on the comment's line, in which case the
+        file uses the comment-first style and it documents the one below.
+
+        Returns the documentation of the module itself: a comment at the top of
+        the file that touches no declaration.
+        """
+        module_doc = ""
+        for start, end, text in doc_comments:
+            before = [item for item in items if item.start < start]
+            previous = before[-1] if before else None
+            following = next((item for item in items if item.start >= end), None)
+            if previous and start < previous.end:
+                continue  # inside a declaration: a record field or a constructor
+
+            gap_before = clean[previous.end : start] if previous else ""
+            touches_previous = previous is not None and gap_before.count("\n") <= 1
+            if previous and previous.kind in ("sig", "struct", "object", "end"):
+                # After "end", a comment on a later line describes what follows
+                touches_previous = touches_previous and "\n" not in gap_before
+            touches_following = (
+                following is not None and clean[end : following.start].count("\n") <= 1
+            )
+
+            if touches_previous and "\n" not in gap_before and _ends_with_constructor(previous):
+                # "| Square  (** not round *)" describes the constructor, not the type
+                continue
+
+            target = None
+            if touches_previous and touches_following:
+                assert previous is not None
+                same_line = "\n" not in gap_before
+                target = previous if same_line or not previous.doc else following
+            elif touches_previous:
+                target = previous
+            elif touches_following:
+                target = following
+            elif previous is None and not module_doc:
+                module_doc = text
+
+            if target is not None:
+                target.doc = f"{target.doc}\n\n{text}" if target.doc else text
+        return module_doc
 
     # ------------------------------------------------------------------
     # Items
@@ -392,13 +503,14 @@ class OCamlParser:
     def _warn(self, line: int, message: str) -> None:
         self.warnings.append(f"line {line}: {message}")
 
-    def _split_items(self, clean: str) -> list[tuple[str, str, int]]:
+    def _split_items(self, clean: str) -> list[_Item]:
         """
-        Cut the file into top-level items: (kind, text after the keyword, line).
+        Cut the file into items, one per keyword that starts or ends a declaration.
 
-        The kind is "val", "external" or "type" ("and" continues a type). Items
-        of other kinds, and everything inside a nested signature or class, are
-        left out; those that could have produced bindings are reported.
+        Every item is returned, so that a documentation comment can be matched
+        to the declaration next to it. Only "val", "external" and "type" items
+        at depth 0 are bound ("and" continues a type); the others that could
+        have produced bindings are reported.
         """
         # Every place where an item starts or ends: (offset, end of keyword, word, depth)
         boundaries: list[tuple[int, int, str, int]] = []
@@ -421,26 +533,29 @@ class OCamlParser:
                     boundaries.append((match.start(), match.end(), word, depth))
             previous = word
 
-        items: list[tuple[str, str, int]] = []
+        items: list[_Item] = []
         last_kind = ""
         for index, (start, keyword_end, word, item_depth) in enumerate(boundaries):
-            if item_depth > 0 or word in self.BLOCK_KEYWORDS or word == "end":
-                continue
             end = boundaries[index + 1][0] if index + 1 < len(boundaries) else len(clean)
             text = clean[keyword_end:end]
             line = self._line_of(start)
-            kind = last_kind if word == "and" else word
-            last_kind = kind
-            if kind in ("val", "external", "type"):
-                items.append((kind, text, line))
-            elif word in ("module", "class"):
+            kind = word
+            if item_depth == 0 and word not in self.BLOCK_KEYWORDS and word != "end":
+                kind = last_kind if word == "and" else word
+                last_kind = kind
+            content_end = start + len(clean[start:end].rstrip())
+            items.append(_Item(kind, text, line, start, content_end, item_depth))
+
+            if item_depth > 0:
+                continue
+            if word in ("module", "class"):
                 named = re.match(r"\s*((?:type\s+|rec\s+|virtual\s+)*([A-Za-z_][\w']*))", text)
                 name = " ".join(named.group(1).split()) if named else ""
                 if named and word == "module":
                     self._local_modules.add(named.group(2))
                 self._warn(
                     line,
-                    f"'{word} {name}' is not supported; " "the declarations inside it are skipped",
+                    f"'{word} {name}' is not supported; the declarations inside it are skipped",
                 )
             elif word == "include":
                 self._warn(line, "'include' is not supported; what it brings in is skipped")

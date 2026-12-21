@@ -945,3 +945,202 @@ class TestOpaqueTypes:
     def test_unknown_constructor_is_rejected(self, type_str):
         with pytest.raises(ParseError):
             parse(f"val f : {type_str} -> int\n")
+
+
+def docs(content: str) -> dict[str, str]:
+    return {f.name: f.doc for f in parse(content).functions}
+
+
+class TestDocComments:
+    """A (** *) comment reaches the declaration it describes (#69)."""
+
+    def test_comment_after_the_declaration(self):
+        """The layout that `polyglot-ffi init` writes."""
+        content = """
+val greet : string -> string
+(** Greet someone by name *)
+
+val add : int -> int -> int
+(** Add two integers *)
+"""
+        assert docs(content) == {"greet": "Greet someone by name", "add": "Add two integers"}
+
+    def test_comment_before_the_declaration(self):
+        content = """
+(** Greet someone by name *)
+val greet : string -> string
+
+(** Add two integers *)
+val add : int -> int -> int
+"""
+        assert docs(content) == {"greet": "Greet someone by name", "add": "Add two integers"}
+
+    def test_comment_on_the_same_line(self):
+        content = "val a : int -> int (** A *)\nval b : int -> int  (** B *)\n"
+
+        assert docs(content) == {"a": "A", "b": "B"}
+
+    def test_comments_before_each_declaration_without_blank_lines(self):
+        """Each comment touches two declarations; none may slide to the one above."""
+        content = """
+(** A *)
+val a : int -> int
+(** B *)
+val b : int -> int
+(** C *)
+val c : int -> int
+"""
+        assert docs(content) == {"a": "A", "b": "B", "c": "C"}
+
+    def test_comments_after_each_declaration_without_blank_lines(self):
+        content = """
+val a : int -> int
+(** A *)
+val b : int -> int
+(** B *)
+val c : int -> int
+(** C *)
+"""
+        assert docs(content) == {"a": "A", "b": "B", "c": "C"}
+
+    def test_comment_before_and_after(self):
+        content = "(** before *)\nval f : int -> int\n(** after *)\n\nval g : int -> int\n"
+
+        assert docs(content) == {"f": "before\n\nafter", "g": ""}
+
+    def test_ordinary_comments_are_not_documentation(self):
+        content = """
+(* an ordinary comment *)
+val a : int -> int
+(*** a banner ***)
+val b : int -> int
+(**)
+val c : int -> int
+(** *)
+val d : int -> int
+"""
+        assert docs(content) == {"a": "", "b": "", "c": "", "d": ""}
+
+    def test_ordinary_comment_does_not_bring_source_text_along(self):
+        content = "(* see below *)\nval a : int -> int\nval b : int -> int\n(** B *)\n"
+
+        assert docs(content) == {"a": "", "b": "B"}
+
+    def test_blank_line_separates_a_comment_from_a_declaration(self):
+        content = "val a : int -> int\n\n(** floating *)\n\nval b : int -> int\n"
+
+        assert docs(content) == {"a": "", "b": ""}
+
+    def test_multi_line_comment_loses_its_indentation(self):
+        content = """
+(** Resize an image.
+
+    The aspect ratio is kept.
+      - indented detail
+
+    @param width in pixels *)
+val resize : int -> int
+"""
+        assert docs(content)["resize"] == (
+            "Resize an image.\n\nThe aspect ratio is kept.\n  - indented detail\n\n"
+            "@param width in pixels"
+        )
+
+    def test_comment_with_code_and_nested_comment(self):
+        content = 'val f : int -> int\n(** Returns [x + 1]; see (* note *) and "*)" . *)\n'
+
+        assert docs(content)["f"] == 'Returns [x + 1]; see (* note *) and "*)" .'
+
+    def test_declaration_spread_over_lines(self):
+        content = "(** Doc *)\nval f :\n  int ->\n  int\n(** Other *)\n\nval g : int -> int\n"
+
+        assert docs(content) == {"f": "Doc\n\nOther", "g": ""}
+
+    def test_comment_after_an_attribute(self):
+        content = 'val f : int -> int [@@deprecated "x"]\n(** Doc *)\n'
+
+        assert docs(content) == {"f": "Doc"}
+
+    def test_module_documentation(self):
+        content = "(** The module.\n\n    More about it. *)\n\n(** A *)\nval a : int -> int\n"
+        module = parse(content)
+
+        assert module.doc == "The module.\n\nMore about it."
+        assert module.functions[0].doc == "A"
+
+    def test_first_comment_touching_a_declaration_is_not_module_documentation(self):
+        module = parse("(** A *)\nval a : int -> int\n")
+
+        assert module.doc == ""
+        assert module.functions[0].doc == "A"
+
+    def test_type_documentation(self):
+        content = """
+(** A user. *)
+type user = { name : string; age : int }
+
+type session
+(** An open session. *)
+
+type id = int  (** An identifier. *)
+
+type shape = Circle | Square
+"""
+        module = parse(content)
+
+        assert module.type_docs == {
+            "user": "A user.",
+            "session": "An open session.",
+            "id": "An identifier.",
+        }
+        assert {t.name: t.doc for t in module.type_definitions} == {"user": "A user.", "shape": ""}
+
+    def test_comments_on_fields_and_constructors_stay_inside_the_type(self):
+        content = """
+type user = {
+  name : string;  (** the name *)
+  age : int;  (** the age *)
+}
+val f : user -> int
+
+type shape =
+  | Circle  (** round *)
+  | Square  (** not round *)
+val g : shape -> int
+"""
+        module = parse(content)
+
+        assert docs(content) == {"f": "", "g": ""}
+        assert module.type_docs == {}
+
+    def test_comment_below_a_variant_describes_the_type(self):
+        module = parse("type shape =\n  | Circle\n  | Square  (** not round *)\n(** A shape. *)\n")
+
+        assert module.type_docs == {"shape": "A shape."}
+
+    def test_comments_inside_a_nested_module_stay_there(self):
+        content = """
+module M : sig
+  (** inner *)
+  val x : int -> int
+  (** also inner *)
+end
+val g : int -> int
+(** G *)
+"""
+        assert docs(content) == {"g": "G"}
+
+    def test_comment_on_the_line_after_end_describes_what_follows(self):
+        content = "module M : sig\n  val x : int -> int\nend\n(** G *)\nval g : int -> int\n"
+
+        assert docs(content) == {"g": "G"}
+
+    def test_documentation_of_a_skipped_declaration_is_dropped(self):
+        content = "(** The version. *)\nval version : string\n\nval f : int -> int\n"
+
+        assert docs(content) == {"f": ""}
+
+    def test_last_declaration_of_a_repeated_value_keeps_its_own_documentation(self):
+        content = "(** Old *)\nval f : int -> int\n\n(** New *)\nval f : string -> string\n"
+
+        assert docs(content) == {"f": "New"}
