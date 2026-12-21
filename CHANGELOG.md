@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comments, attributes (`[@@deprecated "..."]`) and string literals are skipped before parsing, so a commented-out `val` no longer produces a binding, and a `;` or `|` inside a comment no longer breaks a type definition (#67)
 - Declarations inside a nested `module ... : sig ... end` are no longer bound as if they were at the top level (#70)
 - Types joined with `and` are no longer dropped; `mutable` fields, type parameters (`type 'a box`), a single constructor (`type s = A`), GADT-style constructors, `private`, polymorphic variants, and names with a prime (`f'`) are accepted (#70)
+- Documentation comments (`(** ... *)`) in the `.mli` reach the generated code: each function's comment becomes its Python docstring and a comment above its prototype in the C header, a type's comment becomes the docstring of its handle class, and a comment at the top of the file becomes the module docstring. A comment may be before the declaration, after it, or on the same line (#69)
 - Type aliases (`type id = int`) are generated as the type they stand for instead of as an opaque pointer, which crashed when called (#62)
 - Function names that are Python keywords no longer make the generated module a syntax error, and names such as `sys` or `_lib` no longer replace what the module relies on (#63)
 - A module called `value` or `type` no longer defines an exception class that hides the builtin `ValueError` or `TypeError`; the class gets a trailing underscore (#63)

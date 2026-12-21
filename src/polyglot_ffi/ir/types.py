@@ -172,6 +172,9 @@ class IRModule:
     doc: str = ""
     # Declarations the parser recognised but skipped, each as "line N: reason"
     warnings: list[str] = field(default_factory=list)
+    # Documentation of the types the file declares, by type name. It includes
+    # abstract types and aliases, which have no entry in type_definitions.
+    type_docs: dict[str, str] = field(default_factory=dict)
 
     def __str__(self) -> str:
         return f"Module {self.name} ({len(self.functions)} functions, {len(self.type_definitions)} types)"  # noqa: E501

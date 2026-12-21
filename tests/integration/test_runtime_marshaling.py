@@ -114,6 +114,11 @@ val not_found : string -> string
 val missing : int -> int
 
 val add : int -> int -> int
+(** Add two integers. *)
+
+(** Add five integers.
+
+    All of them. *)
 val add5 : int -> int -> int -> int -> int -> int
 val half : float -> float
 val negate : bool -> bool
@@ -476,6 +481,12 @@ CASES = [
     ("(m.either_ok(m.either(1)), m.either_ok(m.either(-1)))", (True, False)),
     # Comments, nested modules and constants produce no bindings
     ("[n for n in ('commented_out', 'not_bound', 'version') if hasattr(m, n)]", []),
+    # Documentation comments become docstrings
+    (
+        "(m.add.__doc__, m.add5.__doc__)",
+        ("Add two integers.", "Add five integers.\n\n    All of them.\n    "),
+    ),
+    ("m.half.__doc__", "Call OCaml half function"),
     # Type aliases are passed as the type they stand for
     ("m.bump(41)", 42),
     ("(m.relabel('abc'), m.relabel(''))", ("ABC", None)),

@@ -220,6 +220,35 @@ library's own exported functions all start with `polyglot_`, so the two cannot
 clash. If a value is declared more than once, the last declaration is used, as
 in OCaml. A prime is written out: `val f'` is called as `f_prime`.
 
+### Documentation Comments
+
+```ocaml
+(** Image helpers. *)
+
+val resize : width:int -> height:int -> image -> image
+(** Resize an image, keeping its aspect ratio. *)
+```
+
+```python
+>>> help(images_py.resize)
+resize(width: int, height: int, arg2: Image) -> Image
+    Resize an image, keeping its aspect ratio.
+```
+
+A `(** ... *)` comment documents the declaration it touches: the one that ends
+on the line above it or on its own line, or the one that starts on the line
+below it. A blank line in between detaches it. The text becomes:
+
+- the Python docstring of the function, and a comment above its prototype in
+  the C header;
+- for a type, the docstring of its handle class;
+- for a comment at the top of the file that touches no declaration, the
+  docstring of the Python module.
+
+Ordinary comments (`(* ... *)`) and comments on record fields or constructors
+are not copied. The text is copied as written, including odoc markup such as
+`[code]` and `@param`.
+
 ### What Is Not Bound
 
 The parser reads `val`, `external` and `type` declarations at the top level of

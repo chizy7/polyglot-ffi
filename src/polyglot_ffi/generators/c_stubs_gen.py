@@ -242,6 +242,7 @@ class CStubGenerator:
         ]
 
         for func in module.functions:
+            lines.extend(self._doc_comment(func.doc))
             lines.append(f"{self._signature(func)};")
 
         to_free = marshal.return_types_to_free(module)
@@ -266,6 +267,19 @@ class CStubGenerator:
     def _c_params(func: IRFunction) -> list[IRParameter]:
         """Parameters that appear in the C signature (unit carries no data)."""
         return [p for p in func.params if not marshal.is_unit(p.type)]
+
+    @staticmethod
+    def _doc_comment(doc: str) -> list[str]:
+        """Lines of a C comment holding a declaration's documentation, if it has any."""
+        if not doc:
+            return []
+        # The text comes from the source file: it must not end the comment
+        text = doc.replace("*/", "* /")
+        lines = text.split("\n")
+        if len(lines) == 1:
+            return ["", f"/* {lines[0]} */"]
+        body = [f" * {line}".rstrip() for line in lines[1:]]
+        return ["", f"/* {lines[0]}", *body, " */"]
 
     def _signature(self, func: IRFunction) -> str:
         """Return the C prototype of a function's wrapper, without a semicolon."""
