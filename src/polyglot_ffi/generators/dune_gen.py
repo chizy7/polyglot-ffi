@@ -71,6 +71,7 @@ class DuneGenerator:
   (external_library_name {library})
   (build_flags_resolver
    (vendored (c_flags :standard) (c_library_flags :standard)))
+  (deps {safe_name}_stubs.h)
   (headers (preamble "#include \\"{safe_name}_stubs.h\\""))
   (type_description
    (instance Type)
@@ -84,6 +85,8 @@ class DuneGenerator:
 {sources}
 ; Build the shared library that the Python wrapper loads. OCaml links it, so
 ; the C libraries of every package listed come from the packages themselves.
+; The runtime that goes into a shared library must be position independent
+; (libasmrun_pic); on Linux the default one is not.
 (rule
  (targets lib{safe_name}%{{ext_dll}})
  (deps {unit}.ml {unit}.mli {safe_name}_stubs.c {safe_name}_stubs.h)
@@ -91,8 +94,8 @@ class DuneGenerator:
  (action
   (progn
    (run ocamlfind ocamlopt -c -thread -package {packages} {unit}.mli)
-   (run ocamlfind ocamlopt -thread -output-obj -o lib{safe_name}%{{ext_dll}}
-    -package {packages} -linkpkg
+   (run ocamlfind ocamlopt -thread -output-obj -runtime-variant _pic
+    -o lib{safe_name}%{{ext_dll}} -package {packages} -linkpkg
     {unit}.ml {safe_name}_stubs.c))))
 """
 

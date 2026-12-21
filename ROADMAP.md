@@ -8,7 +8,7 @@
 
 Polyglot FFI aims to eliminate FFI boilerplate by automatically generating type-safe, memory-safe bindings between programming languages. Our goal is to support multiple source and target languages with excellent developer experience.
 
-### Current Version: **v0.5.1** 
+### Current Version: **v0.6.0** 
 
 ---
 
@@ -560,4 +560,4 @@ Have ideas for the roadmap? Want to influence priorities?
 
 ---
 
-**Current Focus:** Fix bugs in v0.5.0 and publish to PyPI and grow the community!
+**Current Focus:** Stabilise the OCaml → Python bindings and grow the community!

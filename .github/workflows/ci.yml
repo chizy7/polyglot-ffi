@@ -46,6 +46,47 @@ jobs:
         fail_ci_if_error: false
         token: ${{ secrets.CODECOV_TOKEN }}
 
+  ocaml:
+    name: Build and run bindings (OCaml ${{ matrix.ocaml-compiler }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        ocaml-compiler: ['4.14', '5']
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+
+    - name: Set up OCaml ${{ matrix.ocaml-compiler }}
+      uses: ocaml/setup-ocaml@v3
+      with:
+        ocaml-compiler: ${{ matrix.ocaml-compiler }}
+
+    - name: Install dependencies
+      run: |
+        opam install --yes dune ocamlfind ctypes ctypes-foreign
+        python -m pip install --upgrade pip
+        pip install -e ".[dev]"
+
+    # The tests under tests/integration that need the toolchain generate
+    # bindings, build them with dune and call them from Python. They are
+    # skipped in the "test" job, which has no OCaml.
+    - name: Build and call generated bindings
+      run: |
+        # Without these the tests would be skipped, and the job would pass
+        opam exec -- ocamlfind query ctypes ctypes.foreign
+        opam exec -- dune --version
+        opam exec -- pytest tests/integration -v --tb=short --no-cov -rs
+
   lint:
     name: Lint and format check
     runs-on: ubuntu-latest

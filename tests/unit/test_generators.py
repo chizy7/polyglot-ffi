@@ -273,7 +273,10 @@ class TestDuneGenerator:
         result = DuneGenerator().generate_dune("example")
 
         assert "(targets libexample%{ext_dll})" in result
-        assert "-output-obj -o libexample%{ext_dll}" in result
+        # A shared library needs the position-independent runtime (Linux)
+        assert "-output-obj -runtime-variant _pic\n    -o libexample%{ext_dll}" in result
+        # The ctypes stanza compiles C that includes the header (sandboxed on Linux)
+        assert "(deps example_stubs.h)" in result
         assert "enabled_if" not in result
         assert "(deps example.ml example.mli example_stubs.c example_stubs.h)" in result
         assert "-package threads.posix " in result

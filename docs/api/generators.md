@@ -256,8 +256,8 @@ Besides a ctypes `(library ...)` stanza, the dune file reads the sources from wh
  (action
   (progn
    (run ocamlfind ocamlopt -c -thread -package threads.posix,str crypto.mli)
-   (run ocamlfind ocamlopt -thread -output-obj -o libcrypto%{ext_dll}
-    -package threads.posix,str -linkpkg
+   (run ocamlfind ocamlopt -thread -output-obj -runtime-variant _pic
+    -o libcrypto%{ext_dll} -package threads.posix,str -linkpkg
     crypto.ml crypto_stubs.c))))
 ```
 
