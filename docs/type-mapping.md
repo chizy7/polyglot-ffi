@@ -116,7 +116,7 @@ overflows the stack of the Python thread that made the call.
 What OCaml prints is buffered by OCaml. When Python exits, the wrapper calls
 `polyglot_flush`, which runs the OCaml `at_exit` functions and so flushes
 `stdout` and `stderr`. Output therefore appears at the latest when the process
-ends; call `flush stdout` (or use `print_endline` with `%!`) in OCaml to see it
+ends; call `flush stdout`, or print with `print_endline` or `Printf.printf "...%!"`, to see it
 earlier. A program that uses the C stubs without the Python wrapper should call
 `polyglot_flush()` before it exits.
 

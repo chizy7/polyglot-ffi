@@ -8,7 +8,7 @@ from click.testing import CliRunner
 from polyglot_ffi.cli.main import cli
 from polyglot_ffi.commands.clean import find_generated_files
 from polyglot_ffi.commands.generate import generate_bindings
-from polyglot_ffi.core.config import load_config
+from polyglot_ffi.core.config import load_config, validate_config
 from polyglot_ffi.core.jobs import output_dirs, resolve_jobs
 from polyglot_ffi.generators.ctypes_gen import CtypesGenerator
 from polyglot_ffi.generators.dune_gen import DuneGenerator
@@ -118,6 +118,26 @@ class TestParser:
 
         assert module.functions[0].doc == "café"
 
+    @pytest.mark.parametrize("newline", [b"\r\n", b"\r"])
+    def test_line_numbers_with_other_line_endings(self, tmp_path, newline):
+        source = tmp_path / "dos.mli"
+        source.write_bytes(newline.join([b"val f : int -> int", b"val version : string", b""]))
+
+        module = parse_mli_file(source)
+
+        assert [w.split(":")[0] for w in module.warnings] == ["line 2"]
+
+    def test_suggestions_are_plain_text(self):
+        from polyglot_ffi.utils.errors import ParseError, suggest_syntax_fix
+
+        with pytest.raises(ParseError) as error:
+            parse_mli_string("val f : str -> int\n")
+
+        assert "Did you mean 'string'?" in error.value.suggestions
+        assert not any(
+            "[" in s for s in suggest_syntax_fix("val f int") + suggest_syntax_fix("type t = {")
+        )
+
     def test_utf_8_source_with_a_byte_order_mark(self, tmp_path):
         source = tmp_path / "bom.mli"
         source.write_bytes(b"\xef\xbb\xbfval f : int -> int\n")
@@ -137,6 +157,38 @@ class TestConfiguredPaths:
 
         assert job.source_file == Path(absolute.as_posix())
         assert run("generate", "--dry-run").exit_code == 0
+
+    def test_absolute_entry_with_pattern_characters_is_one_file(self, tmp_path, monkeypatch):
+        root = tmp_path.resolve() / "project[1]"
+        (root / "src").mkdir(parents=True)
+        (root / "src" / "api.mli").write_text("val f : int -> int\n", encoding="utf-8")
+        monkeypatch.chdir(root)
+        absolute = (root / "src" / "api.mli").as_posix()
+        Path("polyglot.toml").write_text(
+            CONFIG.format(files=f'["{absolute}"]', output_dir="generated"), encoding="utf-8"
+        )
+
+        assert validate_config(load_config(Path("polyglot.toml"))) == []
+        assert [job.source_file for job in resolve_jobs()] == [Path(absolute)]
+
+    def test_the_same_file_written_two_ways_is_one_source(self, project):
+        absolute = (project / "src" / "api.mli").as_posix()
+        Path("polyglot.toml").write_text(
+            CONFIG.format(files=f'["api.mli", "{absolute}"]', output_dir="generated"),
+            encoding="utf-8",
+        )
+
+        assert [job.source_file for job in resolve_jobs()] == [Path("src/api.mli")]
+
+    def test_exclude_is_relative_to_an_absolute_source_directory(self, project):
+        (project / "src" / "internal").mkdir()
+        (project / "src" / "internal" / "hidden.mli").write_text("val g : int -> int\n")
+        config = CONFIG.format(files='["**/*.mli"]', output_dir="generated").replace(
+            'dir = "src"', f'dir = "{(project / "src").as_posix()}"\nexclude = ["internal/*"]'
+        )
+        Path("polyglot.toml").write_text(config, encoding="utf-8")
+
+        assert [job.source_file.name for job in resolve_jobs()] == ["api.mli"]
 
     def test_empty_source_entry(self, project):
         Path("polyglot.toml").write_text(

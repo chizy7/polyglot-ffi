@@ -86,6 +86,7 @@ def configured_sources(config: PolyglotConfig, project_dir: Path | None = None) 
     base = source_dir(config)
     root = (project_dir or Path.cwd()) / base
     sources: list[Path] = []
+    seen: set[Path] = set()  # the files themselves, however their paths are written
     for entry in config.source.files:
         if not entry.strip():
             raise ConfigurationError(
@@ -99,12 +100,19 @@ def configured_sources(config: PolyglotConfig, project_dir: Path | None = None) 
         else:
             matches = [base / entry]
         for path in matches:
-            relative = (path.relative_to(base) if not path.is_absolute() else path).as_posix()
+            located = path if path.is_absolute() else (project_dir or Path.cwd()) / path
+            located = located.resolve()
+            try:
+                # Patterns of "exclude" are relative to the source directory
+                relative = located.relative_to(root.resolve()).as_posix()
+            except ValueError:
+                relative = path.as_posix()
             excluded = any(
                 fnmatch.fnmatch(relative, pattern) or fnmatch.fnmatch(path.name, pattern)
                 for pattern in config.source.exclude
             )
-            if not excluded and path not in sources:
+            if not excluded and located not in seen:
+                seen.add(located)
                 sources.append(path)
     return sources
 

@@ -256,7 +256,12 @@ def validate_config(config: PolyglotConfig) -> list[str]:
     if not config.source.files:
         warnings.append("No source files are listed in 'files'; generate needs at least one")
 
-    patterns = [entry for entry in config.source.files if any(char in entry for char in "*?[")]
+    # An absolute entry names one file, whatever characters its path contains
+    patterns = [
+        entry
+        for entry in config.source.files
+        if not Path(entry).is_absolute() and any(char in entry for char in "*?[")
+    ]
     for source_file in config.source.files:
         if source_file in patterns:
             continue

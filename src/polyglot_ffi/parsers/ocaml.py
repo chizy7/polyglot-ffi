@@ -972,6 +972,8 @@ class OCamlParser:
         except UnicodeDecodeError:
             # OCaml sources may be in Latin-1; only comments and strings can differ
             content = data.decode("latin-1")
+        # As reading in text mode does: line numbers count "\n"
+        content = content.replace("\r\n", "\n").replace("\r", "\n")
         parser = cls(content, str(path))
         return parser.parse()
 

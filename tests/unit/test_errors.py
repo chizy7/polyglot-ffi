@@ -126,7 +126,7 @@ class TestPolyglotFFIError:
 
         text = out.getvalue()
         assert "Unsupported type: '[/red]'" in text
-        assert "[bold]/a.mli" in text
+        assert str(Path("[bold]/a.mli")) in text
         assert "val f : [/red] -> int" in text
         assert "Remove [/x]" in text
 
