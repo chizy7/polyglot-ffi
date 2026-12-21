@@ -191,8 +191,8 @@ ctypes = CtypesGenerator()
 
 # C stubs
 c_gen = CStubGenerator()
-(output / "stubs.c").write_text(c_gen.generate_stubs(module, "crypto"))
-(output / "stubs.h").write_text(c_gen.generate_header(module, "crypto"))
+(output / "crypto_stubs.c").write_text(c_gen.generate_stubs(module, "crypto"))
+(output / "crypto_stubs.h").write_text(c_gen.generate_header(module, "crypto"))
 
 # Python wrapper
 py_gen = PythonGenerator()
@@ -200,36 +200,32 @@ py_gen = PythonGenerator()
 
 # Dune build
 dune = DuneGenerator()
-(output / "dune").write_text(dune.generate_dune("crypto"))
+# source_dir: where crypto.ml and crypto.mli are, seen from the output directory
+(output / "dune").write_text(dune.generate_dune("crypto", source_dir=".."))
 (output / "dune-project").write_text(dune.generate_dune_project("crypto"))
 ```
 
 ### Using Configuration
 
+`resolve_jobs` reads `polyglot.toml` and says what to generate and where; `generate_jobs` does it. This is what `polyglot-ffi generate` runs.
+
 ```python
-from pathlib import Path
-from polyglot_ffi.core.config import load_config
-from polyglot_ffi.parsers.ocaml import parse_mli_file
-from polyglot_ffi.generators.python_gen import PythonGenerator
+from polyglot_ffi.commands.generate import generate_jobs
+from polyglot_ffi.core.jobs import resolve_jobs
 
-# Load project configuration
-config = load_config()
+# One job per source file and output directory
+jobs = resolve_jobs()
 
-# Process each source file
-for source_file in config.bindings.source_files:
-    module = parse_mli_file(Path(source_file))
+# Every job is parsed and checked before the first file is written
+results = generate_jobs(jobs, dry_run=False, force=False, verbose=False)
 
-    # Generate for each enabled target
-    for target in config.targets:
-        if target.enabled and target.language == "python":
-            gen = PythonGenerator()
-            code = gen.generate(module, config.name)
-
-            # Write to target output directory
-            output_path = Path(target.output_dir) / f"{config.name}_py.py"
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_text(code)
+for job, result in zip(jobs, results):
+    print(f"{job.source_file} -> {job.output_dir}: {len(result['files'])} files")
+    for warning in result["warnings"]:
+        print(f"  warning: {warning}")
 ```
+
+See the [Configuration API](config.md) for the models and for `resolve_jobs`.
 
 ## API Design Principles
 

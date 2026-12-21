@@ -5,124 +5,76 @@ polyglot-ffi-check \- Validate project configuration and dependencies
 .B polyglot-ffi check
 [\fIoptions\fR]
 .SH DESCRIPTION
-Validates the project configuration and checks for required dependencies.
-Ensures the environment is correctly set up for FFI bindings generation.
-.PP
-The check command verifies:
-.IP \(bu 2
-Configuration file syntax and schema
-.IP \(bu 2
-Source files exist and are readable
-.IP \(bu 2
-Output directories are writable
-.IP \(bu 2
-Required tools are installed (OCaml, Python, etc.)
-.IP \(bu 2
-Target language dependencies are available
+Validates \fBpolyglot.toml\fR in the current directory and, on request,
+checks that the tools needed to build bindings are installed.
 .SH OPTIONS
 .TP
-.B \-c, \-\-config PATH
-Path to configuration file. Default: ./polyglot.toml
+.B \-\-check-deps
+Also check that the required tools are on the PATH
 .TP
 .B \-\-lang LANGUAGE
-Check dependencies for specific language only. Options: ocaml, python, rust, go
-.TP
-.B \-\-fix
-Attempt to fix common issues automatically
+With \-\-check-deps, check the tools of one language only: ocaml, python or
+rust
 .TP
 .B \-v, \-\-verbose
-Enable verbose output showing detailed check results
+Enable verbose output
 .TP
-.B \-h, \-\-help
+.B \-\-help
 Show help message and exit
 .SH CHECKS PERFORMED
-.SS Configuration Validation
+.SS Configuration
+Errors, which make the command fail:
 .IP \(bu 2
-TOML syntax is valid
+No polyglot.toml in the current directory
 .IP \(bu 2
-Required fields are present
+Invalid TOML syntax
 .IP \(bu 2
-Target languages are supported
+Missing required sections or fields, unsupported languages
+.PP
+Warnings, which do not:
 .IP \(bu 2
-Source files exist
+The source directory or a source file does not exist
 .IP \(bu 2
-No duplicate target languages
-.SS Dependency Checks
+A target language is enabled twice, or none is enabled
+.IP \(bu 2
+An enabled target has no generator (only python has one)
+.IP \(bu 2
+A setting that has no effect, such as [type_mappings]
+.SS Dependencies (with \-\-check-deps)
 .IP \(bu 2
 .B OCaml:
-ocamlc, ocamlfind, dune
+ocaml, dune, opam
 .IP \(bu 2
 .B Python:
 python3, pip
 .IP \(bu 2
 .B Rust:
-rustc, cargo
-.IP \(bu 2
-.B Go:
-go compiler
-.SS File System Checks
-.IP \(bu 2
-Source directory exists
-.IP \(bu 2
-Source files are readable
-.IP \(bu 2
-Output directory is writable
-.IP \(bu 2
-No conflicting generated files
+cargo, rustc
+.PP
+A missing tool is reported as a warning.
 .SH EXAMPLES
 .TP
-Check entire project:
+Check the configuration:
 .EX
 $ polyglot-ffi check
 .EE
 .TP
-Check specific language dependencies:
+Check the configuration and the tools:
 .EX
-$ polyglot-ffi check --lang python
+$ polyglot-ffi check --check-deps
 .EE
 .TP
-Check with custom config file:
+Check the tools of one language:
 .EX
-$ polyglot-ffi check --config custom.toml
+$ polyglot-ffi check --check-deps --lang ocaml
 .EE
-.TP
-Check and attempt to fix issues:
-.EX
-$ polyglot-ffi check --fix
-.EE
-.SH OUTPUT
-The check command displays:
-.IP \(bu 2
-Success for passed checks
-.IP \(bu 2
-Failure for failed checks
-.IP \(bu 2
-Warning for non-critical issues
-.IP \(bu 2
-Suggestions for fixing failures
 .SH EXIT STATUS
 .TP
 .B 0
-All checks passed
+The configuration is valid (there may be warnings)
 .TP
 .B 1
-One or more checks failed
-.TP
-.B 2
-Configuration file not found or invalid
-.TP
-.B 3
-Missing required dependencies
-.SH DIAGNOSTICS
-When checks fail, the command provides:
-.IP \(bu 2
-Specific error messages
-.IP \(bu 2
-Installation instructions for missing tools
-.IP \(bu 2
-Configuration fix suggestions
-.IP \(bu 2
-Links to documentation
+No configuration file, or it is invalid
 .SH SEE ALSO
 .BR polyglot-ffi (1),
 .BR polyglot-ffi-init (1),

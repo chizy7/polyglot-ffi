@@ -76,44 +76,79 @@ generator = CStubGenerator()
 stubs = generator.generate_stubs(module, "crypto")
 header = generator.generate_header(module, "crypto")
 
-Path("stubs.c").write_text(stubs)
-Path("stubs.h").write_text(header)
+Path("crypto_stubs.c").write_text(stubs)
+Path("crypto_stubs.h").write_text(header)
 ```
 
 ### Generated Output
 
-For `val encrypt : string -> string`:
+For
+
+```ocaml
+val encrypt : string -> string
+(** Encrypt a string. *)
+```
+
+the stubs file starts with a fixed runtime (startup, thread registration, the per-thread error slot, handles) and the conversion helpers for the types used, followed by two functions per `val`:
 
 ```c
-/* stubs.c */
-#include <caml/mlvalues.h>
-#include <caml/memory.h>
-#include <caml/alloc.h>
-#include "stubs.h"
+/* crypto_stubs.c (excerpt) */
+static void* pg_call_encrypt(void* input) {
+    CAMLparam0();
+    CAMLlocal1(ml_result);
+    CAMLlocalN(ml_args, 1);
+    static const value* closure = NULL;
 
-CAMLprim value ml_encrypt(value input) {
-    CAMLparam1(input);
-    CAMLlocal1(result);
+    if (closure == NULL) {
+        closure = caml_named_value("encrypt");
+        if (closure == NULL) {
+            pg_set_error("OCaml function 'encrypt' is not registered. "
+                         "Add to the .ml file: Callback.register \"encrypt\" encrypt");
+            CAMLreturnT(void*, 0);
+        }
+    }
 
-    char* c_input = String_val(input);
-    char* c_result = encrypt(c_input);
-    result = caml_copy_string(c_result);
+    ml_args[0] = pg_in_string((polyglot_slot){.p = input});
+    ml_result = caml_callbackN_exn(*closure, 1, ml_args);
+    if (Is_exception_result(ml_result)) {
+        ml_result = Extract_exception(ml_result);
+        pg_set_exception(ml_result);
+        CAMLreturnT(void*, 0);
+    }
 
-    CAMLreturn(result);
+    void* result = pg_out_string(ml_result).p;
+    CAMLreturnT(void*, result);
+}
+
+/* Wrapper for OCaml encrypt function */
+void* ml_encrypt(void* input) {
+    pg_enter();
+    void* result = pg_call_encrypt(input);
+    pg_leave();
+    return result;
 }
 ```
 
+The header declares the layout of the values, the runtime functions and one prototype per `val`, with its documentation comment:
+
 ```c
-/* stubs.h */
-#ifndef CRYPTO_STUBS_H
-#define CRYPTO_STUBS_H
+/* crypto_stubs.h (excerpt) */
+typedef union { int64_t i; double d; void* p; } polyglot_slot;
+typedef struct { int64_t len; char data[]; } polyglot_string;
+typedef struct { int64_t len; polyglot_slot items[]; } polyglot_list;
 
-#include <caml/mlvalues.h>
+void polyglot_init(void);
+char* polyglot_take_error(void);
+void polyglot_free_error(char* message);
+void polyglot_release_handle(void* handle);
 
-CAMLprim value ml_encrypt(value input);
+/* Encrypt a string. */
+void* ml_encrypt(void* input);
 
-#endif
+void polyglot_free_string(void* ptr);
 ```
+
+See [Type Mapping](../type-mapping.md) for the layout of each type.
 
 ## Python Generator
 
@@ -194,14 +229,39 @@ Generates Dune build system configuration.
 from polyglot_ffi.generators.dune_gen import DuneGenerator
 
 generator = DuneGenerator()
-dune = generator.generate_dune("crypto")
+dune = generator.generate_dune("crypto", ocaml_libraries=["str"], source_dir="../src")
 dune_project = generator.generate_dune_project("crypto")
 
-Path("dune").write_text(dune)
-Path("dune-project").write_text(dune_project)
+Path("generated/dune").write_text(dune)
+Path("generated/dune-project").write_text(dune_project)
 ```
 
+`source_dir` is where `crypto.ml` and `crypto.mli` are, relative to the directory of the dune file; leave it out if they are in that directory. `source_name` names the source files when they are not called after the module (`generate api.mli -n crypto`).
+
 ### Generated Output
+
+Besides a ctypes `(library ...)` stanza, the dune file reads the sources from where they are and builds the shared library that the Python wrapper loads:
+
+```lisp
+; The OCaml sources stay where they are; dune reads them from there
+(copy_files# ../src/crypto.ml)
+(copy_files# ../src/crypto.mli)
+
+(rule
+ (targets libcrypto%{ext_dll})
+ (deps crypto.ml crypto.mli crypto_stubs.c crypto_stubs.h)
+ (mode promote)
+ (action
+  (progn
+   (run ocamlfind ocamlopt -c -thread -package threads.posix,str crypto.mli)
+   (run ocamlfind ocamlopt -thread -output-obj -o libcrypto%{ext_dll}
+    -package threads.posix,str -linkpkg
+    crypto.ml crypto_stubs.c))))
+```
+
+OCaml does the linking, so the C libraries of each package come from the package.
+
+## Generated Output
 
 ```lisp
 ; dune
@@ -245,10 +305,10 @@ ctypes_gen = CtypesGenerator()
 
 # C stubs
 c_gen = CStubGenerator()
-(output_dir / "stubs.c").write_text(
+(output_dir / "crypto_stubs.c").write_text(
     c_gen.generate_stubs(module, "crypto")
 )
-(output_dir / "stubs.h").write_text(
+(output_dir / "crypto_stubs.h").write_text(
     c_gen.generate_header(module, "crypto")
 )
 
@@ -261,7 +321,7 @@ py_gen = PythonGenerator()
 # Build system
 dune_gen = DuneGenerator()
 (output_dir / "dune").write_text(
-    dune_gen.generate_dune("crypto")
+    dune_gen.generate_dune("crypto", source_dir="..")
 )
 (output_dir / "dune-project").write_text(
     dune_gen.generate_dune_project("crypto")

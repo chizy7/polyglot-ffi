@@ -70,11 +70,14 @@ name = "crypto"
 version = "0.1.0"
 description = "Cryptography library with option types"
 
-[bindings]
-source_files = ["src/crypto.mli"]
-output_dir = "generated"
+[source]
+language = "ocaml"
+dir = "src"
+files = ["crypto.mli"]
 
-[targets.python]
+[[targets]]
+language = "python"
+output_dir = "generated"
 enabled = true
 ```
 
@@ -159,100 +162,46 @@ else:
 
 ## Generated Code
 
-### Type Description
+### C Header
 
-```ocaml
-(* generated/type_description.ml *)
-open Ctypes
+```c
+/* generated/crypto_stubs.h (excerpt) */
 
-let string = Ctypes.string
-let string_opt = Ctypes.(ptr string)  (* option represented as pointer *)
-let bool_opt = Ctypes.(ptr bool)
+/* Decrypt data with a key. Returns None if decryption fails. */
+void* ml_decrypt(void* input, void* arg1);
+
+/* Find a stored key by name. Returns None if not found. */
+void* ml_find_key(void* input);
 ```
 
-### Function Description
-
-```ocaml
-(* generated/function_description.ml *)
-open Ctypes
-
-let encrypt = foreign "ml_encrypt"
-  (string @-> string @-> returning string)
-
-let decrypt = foreign "ml_decrypt"
-  (string @-> string @-> returning string_opt)
-
-let find_key = foreign "ml_find_key"
-  (string @-> returning string_opt)
-
-let verify_signature = foreign "ml_verify_signature"
-  (string @-> string @-> returning bool_opt)
-
-let hash = foreign "ml_hash"
-  (string @-> returning string)
-```
+An option crosses the boundary as a pointer: `NULL` for `None`, otherwise a pointer to the value. Strings are length-prefixed buffers. The comments come from the `.mli`.
 
 ### Python Wrapper
 
 ```python
-# generated/crypto_py.py
-import ctypes
-from pathlib import Path
-from typing import Optional
+# generated/crypto_py.py (excerpt)
 
-_lib = ctypes.CDLL(str(Path(__file__).parent / "crypto.so"))
+def decrypt(input: str, arg1: str) -> Optional[str]:
+    """Decrypt data with a key. Returns None if decryption fails."""
+    keep: list = []
+    try:
+        result = _lib.ml_decrypt(_to_ptr(("string",), input, keep), _to_ptr(("string",), arg1, keep))
+        _check_error()
+        try:
+            return _from_ptr(("option", ("string",)), result)
+        finally:
+            _lib.polyglot_free_opt_string(result)
+    except Exception as e:
+        raise CryptoError(f"decrypt failed: {e}") from e
 
-# encrypt: always returns a value
-_lib.ml_encrypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
-_lib.ml_encrypt.restype = ctypes.c_char_p
-
-def encrypt(data: str, key: str) -> str:
-    """Encrypt data with a key."""
-    result = _lib.ml_encrypt(data.encode('utf-8'), key.encode('utf-8'))
-    return result.decode('utf-8')
-
-# decrypt: returns Optional[str]
-_lib.ml_decrypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
-_lib.ml_decrypt.restype = ctypes.c_char_p
-
-def decrypt(ciphertext: str, key: str) -> Optional[str]:
-    """Decrypt data. Returns None if decryption fails."""
-    result = _lib.ml_decrypt(ciphertext.encode('utf-8'), key.encode('utf-8'))
-    if result is None:
-        return None
-    return result.decode('utf-8')
-
-# find_key: returns Optional[str]
-_lib.ml_find_key.argtypes = [ctypes.c_char_p]
-_lib.ml_find_key.restype = ctypes.c_char_p
-
-def find_key(name: str) -> Optional[str]:
-    """Find a stored key. Returns None if not found."""
-    result = _lib.ml_find_key(name.encode('utf-8'))
-    if result is None:
-        return None
-    return result.decode('utf-8')
-
-# verify_signature: returns Optional[bool]
-_lib.ml_verify_signature.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
-_lib.ml_verify_signature.restype = ctypes.POINTER(ctypes.c_bool)
-
-def verify_signature(data: str, signature: str) -> Optional[bool]:
-    """Verify signature. Returns None if format invalid, True/False otherwise."""
-    result = _lib.ml_verify_signature(data.encode('utf-8'), signature.encode('utf-8'))
-    if not result:
-        return None
-    return bool(result[0])
-
-# hash: always returns a value
-_lib.ml_hash.argtypes = [ctypes.c_char_p]
-_lib.ml_hash.restype = ctypes.c_char_p
-
-def hash(data: str) -> str:
-    """Hash data to a fixed-length string."""
-    result = _lib.ml_hash(data.encode('utf-8'))
-    return result.decode('utf-8')
+def verify_signature(input: str, arg1: str) -> Optional[bool]:
+    """Verify data signature. Returns None if invalid format."""
+    ...
 ```
+
+The wrapper converts the arguments, calls the OCaml function, turns an OCaml exception into `CryptoError`, copies the result into Python and frees it. Parameters are named `input`, `arg1`, ... unless the `.mli` uses labelled arguments (`val decrypt : data:string -> key:string -> string option`).
+
+See [Type Mapping](../../docs/type-mapping.md) for how each type is passed.
 
 ## Key Learnings
 
@@ -325,14 +274,9 @@ def find_key(name: str) -> Optional[str]:
 ## Running the Example
 
 ```bash
-# Generate bindings
-polyglot-ffi generate src/crypto.mli --output generated --name crypto
-
-# Build OCaml library
-make build
-
-# Run Python example
-python example.py
+# Generate the bindings and build them. The build needs your implementation,
+# src/crypto.ml, next to the interface; it reads both from src/
+polyglot-ffi generate src/crypto.mli --build
 ```
 
 ## Common Patterns

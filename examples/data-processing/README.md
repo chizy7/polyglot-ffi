@@ -154,9 +154,9 @@ def process(items: List[str]) -> Optional[int]:
 ## Running
 
 ```bash
-polyglot-ffi generate src/data.mli --output generated --name data
-make build
-python example.py
+# Generate the bindings and build them. The build needs your implementation,
+# src/data.ml, next to the interface; it reads both from src/
+polyglot-ffi generate src/data.mli --build
 ```
 
 ## Next Examples

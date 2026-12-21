@@ -49,12 +49,12 @@ polyglot-ffi init my-crypto-lib
 cd my-crypto-lib
 ```
 
-**Note on project names:** You can use hyphens in project names (like `my-crypto-lib`). The tool automatically converts them to underscores for generated code to ensure compatibility with OCaml, C, and Python naming requirements.
+**Note on project names:** You can use hyphens in project names (like `my-crypto-lib`). The OCaml module, its source files and the generated code use underscores (`my_crypto_lib`), because OCaml, C and Python names cannot contain hyphens.
 
 Write your OCaml interface:
 
 ```ocaml
-(* src/my-crypto-lib.mli *)
+(* src/my_crypto_lib.mli *)
 val greet : string -> string
 val add : int -> int -> int
 ```
@@ -62,19 +62,25 @@ val add : int -> int -> int
 Generate bindings:
 
 ```bash
-polyglot-ffi generate src/my-crypto-lib.mli
+polyglot-ffi generate
 ```
 
 Implement your OCaml functions:
 
 ```ocaml
-(* src/my-crypto-lib.ml *)
+(* src/my_crypto_lib.ml *)
 let greet name = "Hello, " ^ name ^ "!"
 let add x y = x + y
 
 let () =
   Callback.register "greet" greet;
   Callback.register "add" add
+```
+
+Build (needs OCaml, see below). The build reads your sources from `src/`:
+
+```bash
+make build
 ```
 
 Use from Python:

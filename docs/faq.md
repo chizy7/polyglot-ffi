@@ -205,7 +205,7 @@ polyglot-ffi generate mylib.mli -v
 ls -la generated/
 
 # Review the generated code
-cat generated/stubs.c
+cat generated/mylib_stubs.c
 cat generated/mylib_py.py
 ```
 
