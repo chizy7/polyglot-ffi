@@ -1,0 +1,118 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_c2c9dfd90e2b22 53
+docs/type-mapping.md
+  s_1b84d8749be223::t_c2c9dfd90e2b22 223-251
+src/polyglot_ffi/generators/c_stubs_gen.py
+  s_1b84d8749be223::t_8f1d647524c96c 245,271-282
+src/polyglot_ffi/generators/python_gen.py
+  s_1b84d8749be223::t_8f1d647524c96c 341-356,412,458-462,514-515
+src/polyglot_ffi/ir/types.py
+  s_1b84d8749be223::t_ca475b7e86d966 175-177
+src/polyglot_ffi/parsers/ocaml.py
+  s_1b84d8749be223::t_ca475b7e86d966 16-17,202,204,206-210,213,221,226-228,246-273,383-390,394-395,398-402,404,408-409,413,416,418,437,439,442-453,455-468,472-474,479-495,506,536,542-551,558
+  s_1b84d8749be223::t_8f1d647524c96c 222-225,454,469-471,508,510-513
+  s_1b84d8749be223::t_73375c3be50233 274-279,475-477
+  s_1b84d8749be223::t_c2c9dfd90e2b22 478
+tests/integration/test_runtime_marshaling.py
+  s_1b84d8749be223::t_0ddac784466657 117-121,484-489
+tests/unit/test_generators.py
+  s_1b84d8749be223::t_0ddac784466657 610-697
+tests/unit/test_parser.py
+  s_1b84d8749be223::t_0ddac784466657 948-1115,1121-1146
+  s_1b84d8749be223::t_73375c3be50233 1116-1120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "d896fde1e1fc799ae9af1e9c71409daae868c001",
+  "branch": "fix/doc-comments",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:c63efabf22ca5cbdb65de6753e5de2c6e1d708ccada4e8aca57c41352d7ed95f",
+      "total_additions": 522,
+      "total_deletions": 43,
+      "accepted_lines": 515,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:c63efabf22ca5cbdb65de6753e5de2c6e1d708ccada4e8aca57c41352d7ed95f",
+      "stats": {
+        "total_additions": 522,
+        "total_deletions": 43,
+        "accepted_lines": 515,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 1,
+            "total_deletions": 0,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/type-mapping.md": {
+            "total_additions": 29,
+            "total_deletions": 0,
+            "accepted_lines": 29,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/c_stubs_gen.py": {
+            "total_additions": 14,
+            "total_deletions": 0,
+            "accepted_lines": 13,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/python_gen.py": {
+            "total_additions": 25,
+            "total_deletions": 6,
+            "accepted_lines": 24,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/ir/types.py": {
+            "total_additions": 3,
+            "total_deletions": 0,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/parsers/ocaml.py": {
+            "total_additions": 152,
+            "total_deletions": 37,
+            "accepted_lines": 147,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_runtime_marshaling.py": {
+            "total_additions": 11,
+            "total_deletions": 0,
+            "accepted_lines": 11,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_generators.py": {
+            "total_additions": 88,
+            "total_deletions": 0,
+            "accepted_lines": 88,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_parser.py": {
+            "total_additions": 199,
+            "total_deletions": 0,
+            "accepted_lines": 199,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"d896fde1e1fc799ae9af1e9c71409daae868c001","tree":"33820bebc9dda738178b0ebae6e95f3529de9a37","files":{"CHANGELOG.md":"4e9b96d9495f953c1bc713ada27037842128f93d","docs/type-mapping.md":"1873fe2791de60faa72dbd8f7326e02b1e587620","src/polyglot_ffi/generators/c_stubs_gen.py":"15a8656b2b62d9d7390ba8c3e0124e315b40e807","src/polyglot_ffi/generators/python_gen.py":"91c9e6cedf32ed2ad7b7a7ad18efb3ae865ea7db","src/polyglot_ffi/ir/types.py":"346cd8a99120508698ee387ca83d1eb624cdc5c9","src/polyglot_ffi/parsers/ocaml.py":"a14084bee584d5442d61e2c944ae9fa957ed266d","tests/integration/test_runtime_marshaling.py":"78ea002b4fa51cc334894a956a0b58b1c6ffb82f","tests/unit/test_generators.py":"83b820d41377f491a61fe78d7e491e37dd8c05ca","tests/unit/test_parser.py":"67cd54a66615d9ffb786dabe50983e8800e16f5e"},"digest":"270afccd46225518cd82db0d51c1a4492ddd2e569b5a1092656ee956d2b60a40"}
+}
