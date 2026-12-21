@@ -148,7 +148,17 @@ def test_generate_warns_when_nothing_can_be_bound(tmp_path, monkeypatch):
     assert "Warning: no functions found" in result.output
 
 
-def test_verbose_generation_prints_warnings(tmp_path, capsys):
+def test_verbose_generation_prints_each_warning_once(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("example.mli").write_text("val version : string\nval ok : int -> int\n", encoding="utf-8")
+    result = runner.invoke(cli, ["-v", "generate", "example.mli"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.count("'version' is a value, not a function") == 1
+
+
+def test_generate_bindings_returns_warnings(tmp_path):
     from polyglot_ffi.commands.generate import generate_bindings
 
     source = tmp_path / "example.mli"
@@ -163,7 +173,17 @@ def test_verbose_generation_prints_warnings(tmp_path, capsys):
         verbose=True,
     )
 
-    output = capsys.readouterr().out
-    assert "Warning: line 1: 'version' is a value, not a function; skipped" in output
-    assert "Warning: no functions found" in output
-    assert len(result["warnings"]) == 2
+    assert result["warnings"] == [
+        "line 1: 'version' is a value, not a function; skipped",
+        "no functions found: the file declares no 'val' that can be bound, "
+        "so the generated bindings are empty",
+    ]
+
+
+def test_watch_reports_warnings(capsys):
+    from polyglot_ffi.commands.watch import report_warnings
+
+    report_warnings({"files": [], "warnings": ["line 1: 'x [y]' is skipped"]})
+    report_warnings({"files": []})
+
+    assert capsys.readouterr().out.strip() == "Warning: line 1: 'x [y]' is skipped"

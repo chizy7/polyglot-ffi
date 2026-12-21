@@ -606,6 +606,54 @@ val h : int -> (** in the middle *) int
         with pytest.raises(ParseError, match="Invalid type definition: type t ="):
             parse("type t =\nval f : int -> int\n")
 
+    @pytest.mark.parametrize(
+        "comment",
+        [
+            '(* {| " |} *)',
+            '(* {id| " *) |id} *)',
+            r"""(* the character '"' and '\'' and '\n' *)""",
+            "(* don't stop at an apostrophe *)",
+            '(* "(*" *)',
+        ],
+    )
+    def test_literals_inside_comments(self, comment):
+        content = f"val f : int -> int\n{comment}\nval g : int -> int\n"
+
+        assert [f.name for f in parse(content).functions] == ["f", "g"]
+
+    @pytest.mark.parametrize(
+        "attribute",
+        [
+            '[@@deprecated "x" (* [ *)]',
+            '[@@deprecated "x" (* ] *)]',
+            "[@foo '[']",
+            "[@foo ']']",
+            "[@@foo {| [ |}]",
+            '[@@foo "]" [1; 2] (* (* ] *) *) \'"\']',
+        ],
+    )
+    def test_brackets_inside_comments_and_literals_in_attributes(self, attribute):
+        """An attribute must end where OCaml ends it, or the rest of the file is lost."""
+        content = f"val f : int -> int {attribute}\nval g : int -> int\n"
+
+        assert signatures(parse(content)) == ["f(input:int) -> int", "g(input:int) -> int"]
+
+    def test_quoted_string_outside_a_comment(self):
+        content = "external f : int -> int = {|c_f val x : int -> int|}\nval g : int -> int\n"
+
+        assert [f.name for f in parse(content).functions] == ["f", "g"]
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "val f : int -> int\n;;\nval g : int -> int\n",
+            "val f : int -> int;; val g : int -> int;;",
+            "type t = A | B;;\nval f : t -> int ;;\nval g : int -> int\n",
+        ],
+    )
+    def test_double_semicolon_separators(self, content):
+        assert [f.name for f in parse(content).functions] == ["f", "g"]
+
     def test_positions_are_preserved(self):
         from polyglot_ffi.parsers.ocaml import strip_comments
 
@@ -666,6 +714,18 @@ val g : u -> u
 
         assert [f.name for f in module.functions] == ["g"]
         assert module.warnings == []
+
+    def test_constant_replaces_an_earlier_function_of_the_same_name(self):
+        """The last declaration counts, so the earlier signature must not be bound."""
+        module = parse("val f : int -> int\nval g : int -> int\nval f : string\n")
+
+        assert [f.name for f in module.functions] == ["g"]
+        assert module.warnings == ["line 3: 'f' is a value, not a function; skipped"]
+
+    def test_function_replaces_an_earlier_constant(self):
+        module = parse("val f : string\nval f : int -> int\n")
+
+        assert signatures(module) == ["f(input:int) -> int"]
 
     def test_external_is_a_function(self):
         module = parse('external f : int -> string -> int = "c_f" "c_f_native" [@@noalloc]')
@@ -854,6 +914,27 @@ class TestOpaqueTypes:
     )
     def test_standard_library_names(self, type_str, expected):
         assert parse(f"val f : {type_str} -> int\n").functions[0].params[0].type == expected
+
+    @pytest.mark.parametrize(
+        ("declaration", "type_str", "name"),
+        [
+            ("module String : sig type t = int end", "String.t", "String.t"),
+            ("module String = Other", "String.t", "String.t"),
+            ("module rec Int : sig type t end", "Int.t", "Int.t"),
+            ("module List : sig type 'a t end", "int List.t", "List.t"),
+            ("module Option : sig type 'a t end", "int Option.t", "Option.t"),
+        ],
+    )
+    def test_local_module_hides_the_standard_library(self, declaration, type_str, name):
+        """String.t is only a string if String is the standard library's module."""
+        func = parse(f"{declaration}\nval f : {type_str} -> int\n").functions[0]
+
+        assert (func.params[0].type.kind, func.params[0].type.name) == (TypeKind.CUSTOM, name)
+
+    def test_other_standard_library_modules_are_unaffected(self):
+        content = "module String : sig type t end\nval f : Int.t -> bool List.t -> string\n"
+
+        assert signatures(parse(content)) == ["f(input:int, arg1:bool list) -> string"]
 
     def test_alias_of_an_opaque_type_keeps_its_own_name(self):
         func = parse("type table = (string, int) Hashtbl.t\nval f : table -> int\n").functions[0]

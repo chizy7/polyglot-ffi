@@ -122,6 +122,35 @@ def _string_end(text: str, start: int) -> int:
     return len(text)
 
 
+# A character literal: 'a', '"', '\n', '\'', '\065', '\x41', '\o101'
+CHAR_LITERAL_PATTERN = re.compile(
+    r"'(?:\\(?:[\\'\"ntbr ]|[0-9]{3}|x[0-9a-fA-F]{2}|o[0-7]{3})|[^\\'\n])'"
+)
+# The start of a quoted string: {| or {id|
+QUOTED_STRING_PATTERN = re.compile(r"\{([a-z_]*)\|")
+
+
+def _literal_end(text: str, index: int) -> int | None:
+    """
+    Index just past the string or character literal at `index`, or None if
+    there is none.
+
+    OCaml reads literals even inside comments, so a comment marker or a
+    bracket within one does not count.
+    """
+    if text[index] == '"':
+        return _string_end(text, index)
+    if text[index] == "'":
+        char_literal = CHAR_LITERAL_PATTERN.match(text, index)
+        return char_literal.end() if char_literal else None
+    if text[index] == "{":
+        quoted = QUOTED_STRING_PATTERN.match(text, index)
+        if quoted:
+            close = text.find(f"|{quoted.group(1)}}}", quoted.end())
+            return len(text) if close < 0 else close + len(quoted.group(1)) + 2
+    return None
+
+
 def _comment_end(text: str, start: int) -> int | None:
     """Index just past the comment that starts at `start`, or None if it never ends.
 
@@ -138,27 +167,29 @@ def _comment_end(text: str, start: int) -> int | None:
             index += 2
             if depth == 0:
                 return index
-        elif text.startswith("'\"'", index):  # the character literal '"'
-            index += 3
-        elif text[index] == '"':
-            index = _string_end(text, index)
         else:
-            index += 1
+            index = _literal_end(text, index) or index + 1
     return None
 
 
 def _bracket_end(text: str, start: int) -> int:
-    """Index just past the bracket group (attribute or extension) that starts at `start`."""
+    """Index just past the bracket group (attribute or extension) that starts at `start`.
+
+    Brackets inside a comment or a literal are not part of the nesting.
+    """
     depth = 0
     index = start
     while index < len(text):
-        char = text[index]
-        if char == '"':
-            index = _string_end(text, index)
+        if text.startswith("(*", index):
+            index = _comment_end(text, index) or len(text)
             continue
-        if char == "[":
+        literal_end = _literal_end(text, index)
+        if literal_end is not None:
+            index = literal_end
+            continue
+        if text[index] == "[":
             depth += 1
-        elif char == "]":
+        elif text[index] == "]":
             depth -= 1
             if depth == 0:
                 return index + 1
@@ -170,9 +201,10 @@ def strip_comments(content: str) -> str:
     """
     Blank out everything that is not part of a declaration.
 
-    Comments (including doc comments), attributes such as ``[@@deprecated]``
-    and the contents of string literals are replaced by spaces. Newlines are
-    kept, so every remaining character is at its original line and column.
+    Comments (including doc comments), attributes such as ``[@@deprecated]``,
+    the contents of string literals and the ``;;`` separator are replaced by
+    spaces. Newlines are kept, so every remaining character is at its original
+    line and column.
     """
     out = []
     index = 0
@@ -186,6 +218,12 @@ def strip_comments(content: str) -> str:
         elif content[index] == '"':
             end = _string_end(content, index)
             out.append(_blank(content, index, end, keep=1))
+        elif content[index] == "{" and QUOTED_STRING_PATTERN.match(content, index):
+            end = _literal_end(content, index) or len(content)
+            out.append('"' + _blank(content, index + 1, end - 1) + '"')
+        elif content.startswith(";;", index):
+            end = index + 2
+            out.append("  ")
         elif content.startswith("[@", index) or content.startswith("[%", index):
             end = _bracket_end(content, index)
             out.append(_blank(content, index, end))
@@ -251,8 +289,10 @@ class OCamlParser:
     OPAQUE_BUILTINS = frozenset({"exn"})
 
     # Pre-compiled regex patterns for performance
-    OPTION_PATTERN = re.compile(r"(.+?)\s+(?:option|Option\.t)$", re.DOTALL)
-    LIST_PATTERN = re.compile(r"(.+?)\s+(?:list|List\.t)$", re.DOTALL)
+    OPTION_PATTERN = re.compile(r"(.+?)\s+option$", re.DOTALL)
+    LIST_PATTERN = re.compile(r"(.+?)\s+list$", re.DOTALL)
+    STDLIB_OPTION_PATTERN = re.compile(r"(.+?)\s+Option\.t$", re.DOTALL)
+    STDLIB_LIST_PATTERN = re.compile(r"(.+?)\s+List\.t$", re.DOTALL)
     APPLICATION_PATTERN = re.compile(rf"(.+?)\s+({TYPE_PATH})$", re.DOTALL)
     TYPE_VAR_PATTERN = re.compile(r"^'[A-Za-z_][\w']*$")
     CUSTOM_TYPE_PATTERN = re.compile(r"^[a-z_][a-z0-9_']*$")
@@ -285,12 +325,16 @@ class OCamlParser:
         self._declared_types: set[str] = set()
         # "type id = int": alias name -> the type it stands for
         self._aliases: dict[str, IRType] = {}
+        # Modules the file declares. One called String hides the standard
+        # library's, so String.t can no longer be assumed to be a string.
+        self._local_modules: set[str] = set()
         self._clean: str | None = None
 
     def parse(self) -> IRModule:
         """Parse the content and return an IR module."""
         module_name = Path(self.filename).stem
         self.warnings = []
+        self._local_modules = set()
         self._clean = strip_comments(self.content)
         items = self._split_items(self._clean)
 
@@ -309,11 +353,13 @@ class OCamlParser:
         for kind, text, line in items:
             if kind not in ("val", "external"):
                 continue
+            # OCaml lets a signature declare a value twice; the last declaration
+            # is the one that counts, even if it cannot be bound
+            declared = re.match(rf"\s*({LOWER_NAME})\s*:", text)
+            if declared:
+                functions = [f for f in functions if f.ocaml_name != declared.group(1)]
             func = self._parse_function(kind, text, line)
             if func:
-                # OCaml lets a signature declare a value twice; the last
-                # declaration is the one that counts
-                functions = [f for f in functions if f.ocaml_name != func.ocaml_name]
                 functions.append(func)
         self._make_names_unique(functions)
 
@@ -388,8 +434,10 @@ class OCamlParser:
             if kind in ("val", "external", "type"):
                 items.append((kind, text, line))
             elif word in ("module", "class"):
-                named = re.match(r"\s*((?:type\s+|rec\s+|virtual\s+)*[A-Za-z_][\w']*)", text)
+                named = re.match(r"\s*((?:type\s+|rec\s+|virtual\s+)*([A-Za-z_][\w']*))", text)
                 name = " ".join(named.group(1).split()) if named else ""
+                if named and word == "module":
+                    self._local_modules.add(named.group(2))
                 self._warn(
                     line,
                     f"'{word} {name}' is not supported; " "the declarations inside it are skipped",
@@ -697,7 +745,7 @@ class OCamlParser:
         # Check for primitive types
         if type_str in self.PRIMITIVE_TYPES:
             return self.PRIMITIVE_TYPES[type_str]
-        if type_str in self.STDLIB_ALIASES:
+        if type_str in self.STDLIB_ALIASES and self._is_stdlib(type_str):
             return self.STDLIB_ALIASES[type_str]
 
         if "->" in type_str:
@@ -710,6 +758,8 @@ class OCamlParser:
 
         # Check for option types: "X option"
         option_match = self.OPTION_PATTERN.match(type_str)
+        if not option_match and self._is_stdlib("Option.t"):
+            option_match = self.STDLIB_OPTION_PATTERN.match(type_str)
         if option_match:
             inner_type_str = option_match.group(1).strip()
             inner_type = self._parse_type(inner_type_str, line_num, depth + 1)
@@ -717,6 +767,8 @@ class OCamlParser:
 
         # Check for list types: "X list"
         list_match = self.LIST_PATTERN.match(type_str)
+        if not list_match and self._is_stdlib("List.t"):
+            list_match = self.STDLIB_LIST_PATTERN.match(type_str)
         if list_match:
             inner_type_str = list_match.group(1).strip()
             inner_type = self._parse_type(inner_type_str, line_num, depth + 1)
@@ -779,6 +831,10 @@ class OCamlParser:
             line=line_num,
             suggestions=suggestions,
         )
+
+    def _is_stdlib(self, qualified_name: str) -> bool:
+        """True unless the file declares a module that hides the standard library's."""
+        return qualified_name.split(".")[0] not in self._local_modules
 
     def _is_known_type(self, name: str) -> bool:
         """True for a type declared in the file, a qualified name, or an opaque built-in."""

@@ -125,9 +125,7 @@ def generate_bindings(
             "no functions found: the file declares no 'val' that can be bound, "
             "so the generated bindings are empty"
         )
-    if verbose:
-        for warning in warnings:
-            print(f"Warning: {warning}")
+    # The warnings are returned for the caller to report (see "warnings" below)
 
     # Reject types that cannot be marshaled before anything is written
     check_module(ir_module)

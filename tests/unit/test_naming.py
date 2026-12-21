@@ -126,6 +126,17 @@ class TestSafeParameterName:
             ("__lib", "lib"),
             ("_", "arg"),
             ("_int", "int_"),
+            ("pg_enter", "pg_enter_"),  # names the generated C code uses
+            ("pg_call_f", "pg_call_f_"),
+            ("ml_f", "ml_f_"),
+            ("caml_named_value", "caml_named_value_"),
+            ("polyglot_init", "polyglot_init_"),
+            ("int64_t", "int64_t_"),  # typedefs
+            ("size_t", "size_t_"),
+            ("intnat", "intnat_"),
+            ("malloc", "malloc_"),
+            ("target", "target"),
+            ("page", "page"),
         ],
     )
     def test_safe_parameter_name(self, label, expected):

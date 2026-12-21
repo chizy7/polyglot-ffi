@@ -71,7 +71,10 @@ _C_KEYWORDS = frozenset("""
     float for goto if inline int long register restrict return short signed
     sizeof static struct switch typedef union unsigned void volatile while
     bool true false value result closure ml_args ml_result
+    intnat uintnat malloc free memcpy strdup fputs abort stderr errno
 """.split())
+# Namespaces of the generated C code, the OCaml runtime and the C library
+_C_PREFIXES = ("pg_", "ml_", "caml_", "polyglot_", "pthread_")
 _PYTHON_RESERVED = frozenset(keyword.kwlist) | {"keep", "result", "e"}
 
 
@@ -80,7 +83,8 @@ def safe_parameter_name(name: str) -> str:
     Turn an OCaml label into a parameter name valid in C and Python.
 
     A prime becomes "_prime", and a name that is a keyword in either language,
-    or that the generated code uses itself, gets a trailing underscore. A
+    or that the generated code may use itself (including anything starting
+    with "pg_" or "caml_", or ending in "_t"), gets a trailing underscore. A
     leading underscore is dropped, so the name cannot clash with the private
     names of the generated Python module.
 
@@ -91,7 +95,12 @@ def safe_parameter_name(name: str) -> str:
         'x_prime'
     """
     name = name.replace("'", "_prime").lstrip("_") or "arg"
-    if name in _C_KEYWORDS or name in _PYTHON_RESERVED:
+    reserved_in_c = (
+        name in _C_KEYWORDS
+        or name.startswith(_C_PREFIXES)
+        or name.endswith("_t")  # typedef names: int64_t, size_t, mlsize_t
+    )
+    if reserved_in_c or name in _PYTHON_RESERVED:
         name += "_"
     return name
 
