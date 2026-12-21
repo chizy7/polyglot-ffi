@@ -1,0 +1,163 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_f9d5180c95d235 11,20-22,26-28,58,63-66
+  s_1b84d8749be223::t_cc51c03d7fb96f 13-17,19,49-52
+  s_1b84d8749be223::t_fe2d14ef670d22 23,29,33,35,37-39,41-48,53-55,60,62,70-73,76,81-82
+  s_1b84d8749be223::t_3917ee488d6e28 30,34,36,40,56-57,59,67,69
+  s_1b84d8749be223::t_71cdcd638ca203 68
+  s_1b84d8749be223::t_4b92222a7e3841 74,77,79-80,83,85-86,89,95
+  s_1b84d8749be223::t_98ad735ddbdf0a 75,78,84,87,90,96
+docs/type-mapping.md
+  s_1b84d8749be223::t_f9d5180c95d235 11,16-17,19,32,35-37,59,133-165,185-186,207-220,240-242,263-276,296,429-430,432-434
+  s_1b84d8749be223::t_7a95dc1f51ee9a 12-15,18,20-31,33-34,38-53,55-58,60-63,65-69,73,75-80,82-87,90,120-132,244-246,248,251-261,283-284,297,300-302,304,307-325,330,333,336,339-340,342-343,357,360,363,365-376,379-381,389,392,395,398-399,401-403,416,424-425,428,431,448-449
+  s_1b84d8749be223::t_3917ee488d6e28 70,88-89,91-119,341,350-351,354-356,358-359,382-383,390-391,396-397,400,406-407,409-415,438-439,445-447
+  s_1b84d8749be223::t_cc51c03d7fb96f 166-184,187-206,221-239
+  s_1b84d8749be223::t_71cdcd638ca203 361-362,364,417-423
+src/polyglot_ffi/cli/main.py
+  s_1b84d8749be223::t_a23efc41d3a832 255-259
+src/polyglot_ffi/commands/generate.py
+  s_1b84d8749be223::t_a23efc41d3a832 122-127,129,217
+  s_1b84d8749be223::t_cb0da9c12da402 128
+src/polyglot_ffi/commands/watch.py
+  s_1b84d8749be223::t_cb0da9c12da402 14,25-30,167
+src/polyglot_ffi/generators/c_stubs_gen.py
+  s_1b84d8749be223::t_676eba963bc2f8 4-6,9-10,13-14,124,129,131-132,134,136,139,147,153-164,167-187,193,196,201,203-225,242-280,291,293-295,307-308,310-316,327-328,344-352,354-356,358-576
+  s_1b84d8749be223::t_f4b8e747531168 15,19,21-42,44-87,89-101,103-117,119,144-146,148-151,165-166,226-241,281-284,290,292,296-301,303,305,309,317-326,329-332,334-343,353,357
+  s_1b84d8749be223::t_8e63df4ea4e2a7 16,118
+  s_1b84d8749be223::t_cba3987451522e 17-18,88,102
+  s_1b84d8749be223::t_de5013b112bc9f 20,43,126-127
+  s_1b84d8749be223::t_90a69603e62d30 285-289,333
+  s_1b84d8749be223::t_a23efc41d3a832 302,304,306
+src/polyglot_ffi/generators/marshal.py
+  s_1b84d8749be223::t_1d6fa9c5694a82 1-7,12-15,18-24,27-28,32,34,83-87,96-130,132-134,136-150,153-162,172-196,198-200,202-204,207-218,222-223,225-235,237-257
+  s_1b84d8749be223::t_de5013b112bc9f 8-11,30,35-82,88-95,151-152,163-171
+  s_1b84d8749be223::t_cba3987451522e 16-17,25-26,219-221,236
+  s_1b84d8749be223::t_90a69603e62d30 29,31,33,258-262
+  s_1b84d8749be223::t_908a0ee851090b 131,135,197,201,224
+  s_1b84d8749be223::t_a23efc41d3a832 205-206
+src/polyglot_ffi/ir/types.py
+  s_1b84d8749be223::t_a23efc41d3a832 96-98,106-110,173-174
+  s_1b84d8749be223::t_17a53fbd54c869 223-227
+src/polyglot_ffi/parsers/ocaml.py
+  s_1b84d8749be223::t_9368bac1025ae6 4-12,44,68-83,105-124,154-170,172-175,180-182,185,191,193-203,208-220,227-236,240-244,251,253-255,272-283,290,296-312,314-315,321-322,325,331,336,338-355,361-364,382,385-387,389-390,392-393,395-397,399-436,441-442,444-474,477-478,480,487-492,496-498,501-506,508,514-526,533,538,542-543,550,563,565,569-572,579,589-604,606,608-609,611-623,629,636,639,650,667,669-682,687,692-694,701,707-725,732,736,749,777-780,785-789,795,801-804,840-841,858-866,873
+  s_1b84d8749be223::t_de5013b112bc9f 20-21,24-26,29-31
+  s_1b84d8749be223::t_2407207969bd6f 125
+  s_1b84d8749be223::t_cb0da9c12da402 126-153,171,176-179,183-184,186-190,192,204-207,221-226,292-295,328-330,337,356-360,437,439-440,748,761-762,770-771,835-837
+  s_1b84d8749be223::t_17a53fbd54c869 265-269,313,323-324,326-327,365-375,388,499-500,527-529,564,582,584-585,625-628,630-631,809-823
+  s_1b84d8749be223::t_c87db34e0e4683 286-289,507,509-513,659,781-784,808,839,857
+  s_1b84d8749be223::t_c0340eceb2656c 438
+  s_1b84d8749be223::t_a23efc41d3a832 443
+src/polyglot_ffi/utils/naming.py
+  s_1b84d8749be223::t_a23efc41d3a832 5-6,67-73,75,78-85,88-97,104-105
+  s_1b84d8749be223::t_cb0da9c12da402 74,76-77,86-87,98-103
+tests/integration/test_generate_cli.py
+  s_1b84d8749be223::t_7c8ebf8b17303a 120-148
+  s_1b84d8749be223::t_8c421eee1e94bf 149-150,162-175
+  s_1b84d8749be223::t_2407207969bd6f 151-161,176-189
+tests/integration/test_runtime_marshaling.py
+  s_1b84d8749be223::t_c2edd415b4349d 1-19,116-147,153-187,193-210,278-282,296-317,351-355,396-399,401-410,415-438,445-452,454-460,479-490,492-501,512-516,518-541,546,549-553,558-571,611-636,638-639,642,651-699,701-725,735-737,780-793
+  s_1b84d8749be223::t_d5c97c0a66d1ed 20-30,33,111-115,148-152,188-192,277,283-290,318-322,338-345,350,356-363,411-414,439-444,502-509,542-545,726-731,738-773,778-779,794-811
+  s_1b84d8749be223::t_ab2390b9250925 31-32,275,291-292,346-348,364-365,510-511,640-641,732-734,774-775
+  s_1b84d8749be223::t_1b859a399157dd 34-73,211-216,237-242,247-274,293-295,366-395,554-557,572-607,643-650
+  s_1b84d8749be223::t_c0340eceb2656c 74-85,88-110,217-236,323-337,461-478,547-548
+  s_1b84d8749be223::t_90126ecb646e8d 86-87
+  s_1b84d8749be223::t_dddc045da023a3 243-246
+  s_1b84d8749be223::t_ba43804c7b72fd 276,349
+  s_1b84d8749be223::t_10bf6afa5c5e5a 400,453,491,517,637,700
+  s_1b84d8749be223::t_4e15a768db9c2f 608
+  s_1b84d8749be223::t_071c4458f77b99 609-610
+  s_1b84d8749be223::t_b3967113f38299 776-777
+tests/unit/test_complex_types.py
+  s_1b84d8749be223::t_c87db34e0e4683 129,143-146,452
+tests/unit/test_generators.py
+  s_1b84d8749be223::t_dddc045da023a3 17-18
+  s_1b84d8749be223::t_908a0ee851090b 67,69,75,77,83,85,87-88,90,99-102,114,116,140,142-145,173,175,177,180-182,188-193,197-203,217-223
+  s_1b84d8749be223::t_9e96f4c5ebdd58 176,178-179,355,412
+  s_1b84d8749be223::t_972ddbcd36ee67 300-354,356-373
+  s_1b84d8749be223::t_10bf6afa5c5e5a 374-401,404-407,411,413-414
+  s_1b84d8749be223::t_4209451748ea08 402,408,410
+  s_1b84d8749be223::t_adf832e358b92e 403,409
+  s_1b84d8749be223::t_941d51f80fdc92 415-526,528-579
+  s_1b84d8749be223::t_3774728e062918 527
+  s_1b84d8749be223::t_7c8ebf8b17303a 580-609
+tests/unit/test_naming.py
+  s_1b84d8749be223::t_7c8ebf8b17303a 8,106-128,140-143
+  s_1b84d8749be223::t_2407207969bd6f 129-139
+tests/unit/test_parser.py
+  s_1b84d8749be223::t_941d51f80fdc92 7-15,450
+  s_1b84d8749be223::t_071c4458f77b99 132-133,137-138,140-151,286,288,290-291,293-294,345-412,414-438,440-449,451-453
+  s_1b84d8749be223::t_3774728e062918 413
+  s_1b84d8749be223::t_c87db34e0e4683 439
+  s_1b84d8749be223::t_7c8ebf8b17303a 454-588,657-717,730-917,939-947
+  s_1b84d8749be223::t_8c421eee1e94bf 589-593,604-608
+  s_1b84d8749be223::t_26e56c4f3d7c04 594-603
+  s_1b84d8749be223::t_2407207969bd6f 609-613,615-630,632-641,643-656,718-729,918-937
+  s_1b84d8749be223::t_21ccaa4b9ca870 614,631,642
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "949ecef172a696f9e90680a93d950f2027fc8b5c",
+  "prompts": {},
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:464cc32968432583612cab358efac12360401c114758cde7f5fa1a9459072af0",
+      "stats": {
+        "total_additions": 218,
+        "total_deletions": 35,
+        "accepted_lines": 212,
+        "overriden_lines": 0,
+        "files": {
+          "src/polyglot_ffi/commands/generate.py": {
+            "total_additions": 1,
+            "total_deletions": 3,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/commands/watch.py": {
+            "total_additions": 8,
+            "total_deletions": 0,
+            "accepted_lines": 8,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/parsers/ocaml.py": {
+            "total_additions": 78,
+            "total_deletions": 22,
+            "accepted_lines": 76,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/utils/naming.py": {
+            "total_additions": 11,
+            "total_deletions": 2,
+            "accepted_lines": 11,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_generate_cli.py": {
+            "total_additions": 25,
+            "total_deletions": 5,
+            "accepted_lines": 25,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_naming.py": {
+            "total_additions": 11,
+            "total_deletions": 0,
+            "accepted_lines": 11,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_parser.py": {
+            "total_additions": 84,
+            "total_deletions": 3,
+            "accepted_lines": 80,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"949ecef172a696f9e90680a93d950f2027fc8b5c","tree":"13fe314444071b39fbe073e6c5086c8072877d7d","files":{"CHANGELOG.md":"b8ac84cf0bc557e40c779683e600de9ee17c08dd","docs/type-mapping.md":"ceee5ef0ad51c6cc0b178c7581c7896763f730c4","src/polyglot_ffi/cli/main.py":"ef41f55b862a144443d284403fba4a3937a26981","src/polyglot_ffi/commands/generate.py":"2200782f1972af972552a98d7cce6c937143bdd8","src/polyglot_ffi/commands/watch.py":"7990fd71f4546e4f4c8030b562351590c7e58b8f","src/polyglot_ffi/generators/c_stubs_gen.py":"57cfc133c3c935ac3e29a65423d6b7951ab4857b","src/polyglot_ffi/generators/marshal.py":"bf9ce04d541cd954a01f9fea975247c4c18a4e7d","src/polyglot_ffi/ir/types.py":"b4baa79ce5c7b212d6a2d9de31fb7d2071b6f567","src/polyglot_ffi/parsers/ocaml.py":"cc23188c8dbb06c50c9b1c11442afc4dcc5e3ad0","src/polyglot_ffi/utils/naming.py":"b8af894be366eb6ebba17f03d0b45829084f7ebd","tests/integration/test_generate_cli.py":"8ec13a7f80ff174aadb9b8c1fe5a47e7142ccd4e","tests/integration/test_runtime_marshaling.py":"8ef01d3cd9adab500ea80dbb4fa0efba9fa86bb8","tests/unit/test_complex_types.py":"01c0ad4ab6163bb5748c768644bf11aaeff77ca4","tests/unit/test_generators.py":"2600e37f8954d80feccd134cd091dae5dcf4a47a","tests/unit/test_naming.py":"b1378366195df4de9f2661684c4c3fb36e32cfe6","tests/unit/test_parser.py":"2405dc172cab2b012ad467edc079bf4a3272a8b5"},"digest":"2555c9806ed958aaf33c03b16f97d4bcac8f0c31e3799c880543d064599af3e7"}
+}
