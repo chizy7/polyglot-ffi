@@ -70,14 +70,12 @@ val find_max : int list -> int option
 # Navigate to example directory
 cd examples/simple-math
 
-# Generate bindings
-polyglot-ffi generate src/math.mli --output generated --name math
+# Generate bindings (this example has a polyglot.toml)
+polyglot-ffi generate
 
-# Build OCaml library (if Makefile provided)
-make build
-
-# Run Python example
-python example.py
+# Build the OCaml library. This needs an implementation, src/math.ml,
+# next to the interface; the build reads both from src/
+polyglot-ffi generate --build
 ```
 
 ### Using Watch Mode
@@ -132,10 +130,11 @@ example-name/
 ├── generated/             # Auto-generated bindings
 │   ├── type_description.ml
 │   ├── function_description.ml
-│   ├── stubs.c
-│   ├── stubs.h
+│   ├── module_stubs.c
+│   ├── module_stubs.h
 │   ├── module_py.py
-│   └── dune
+│   ├── dune
+│   └── dune-project
 └── example.py             # Python usage demonstration
 ```
 
@@ -225,13 +224,18 @@ pip install polyglot-ffi
 export PYTHONPATH=generated:$PYTHONPATH
 ```
 
-**Issue**: `OSError: libmath.so: cannot open shared object file`
+**Issue**: `ImportError: math_py cannot load the OCaml library libmath.so, which has not been built`
 ```bash
 # Solution: Build the OCaml library first
-make build
-# Or manually:
-dune build
-cp _build/default/src/math.so generated/
+polyglot-ffi generate --build
+# Or, if the bindings are already generated:
+cd generated && dune build
+```
+
+**Issue**: dune reports `Multiple rules generated for .../math.ml`
+```bash
+# Solution: the build reads the sources from src/; remove copies from generated/
+rm generated/math.ml generated/math.mli
 ```
 
 ## Contributing Examples

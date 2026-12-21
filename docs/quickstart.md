@@ -280,17 +280,17 @@ my-project/
 ├── .gitignore                 # Git ignore
 │
 ├── src/                       # Your OCaml source
-│   ├── my-project.mli        # Interface (edit this)
-│   └── my-project.ml         # Implementation (edit this)
+│   ├── my_project.mli        # Interface (edit this)
+│   └── my_project.ml         # Implementation (edit this)
 │
 └── generated/                 # Generated bindings (don't edit)
     ├── type_description.ml   # OCaml types
     ├── function_description.ml  # OCaml ctypes
-    ├── my-project_stubs.c    # C wrappers
-    ├── my-project_stubs.h    # C headers
+    ├── my_project_stubs.c    # C wrappers
+    ├── my_project_stubs.h    # C headers
     ├── dune                  # Build config
     ├── dune-project          # Dune metadata
-    └── my-project_py.py      # Python wrapper
+    └── my_project_py.py      # Python wrapper
 ```
 
 ## Configuration File

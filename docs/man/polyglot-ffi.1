@@ -41,16 +41,14 @@ Show version number and exit
 Enable verbose output. Can be used globally (before command) or per-command
 (after command). Example: \fBpolyglot-ffi -v generate\fR or
 \fBpolyglot-ffi generate -v\fR
-.TP
-.B \-q, \-\-quiet
-Suppress all output except errors
 .SH FILES
 .TP
 .B polyglot.toml
 Project configuration file. See \fBpolyglot-ffi-config\fR(5) for format details.
 .TP
-.B .polyglot/
-Directory containing generated bindings and build artifacts
+.B generated/
+Default directory for generated bindings; set with \fBoutput_dir\fR in the
+configuration
 .SH EXAMPLES
 .TP
 Initialize a new project:
@@ -77,23 +75,13 @@ Watch for changes and auto-regenerate:
 .EX
 $ polyglot-ffi watch
 .EE
-.SH ENVIRONMENT
-.TP
-.B POLYGLOT_FFI_CONFIG
-Override default config file location
-.TP
-.B POLYGLOT_FFI_OUTPUT
-Override default output directory
 .SH EXIT STATUS
 .TP
 .B 0
 Success
 .TP
 .B 1
-General error (parse error, generation error, etc.)
-.TP
-.B 2
-Configuration error
+Error (parse error, generation error, configuration error, etc.)
 .TP
 .B 3
 Validation error

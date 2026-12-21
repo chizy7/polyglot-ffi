@@ -83,15 +83,13 @@ This creates:
 ### 4. Build (Optional - requires OCaml/Dune)
 
 ```bash
-# Copy implementation to generated directory
-cp crypto.ml crypto.mli generated/
-
-# Build
 cd generated
 dune build
 
-# This creates a shared library that Python can load
+# This creates libcrypto.so, the shared library that Python loads
 ```
+
+The build reads `crypto.ml` and `crypto.mli` from this directory. Do not copy them into `generated/`.
 
 ### 5. Use from Python
 
@@ -127,41 +125,37 @@ module Functions (F : Ctypes.FOREIGN) = struct
 end
 ```
 
-### C Stubs (crypto_stubs.c)
+### C Stubs (crypto_stubs.c, crypto_stubs.h)
+
+One exported function per `val`. Strings cross the boundary as length-prefixed buffers, so they may contain any bytes:
 
 ```c
-char* ml_encrypt(char* input) {
-    CAMLparam0();
-    CAMLlocal2(ml_input, ml_result);
-
-    ml_input = caml_copy_string(input);
-    ml_result = caml_callback(*caml_named_value("encrypt"), ml_input);
-
-    char* result = strdup(String_val(ml_result));
-    CAMLreturnT(char*, result);
-}
-// ... similar for decrypt and hash
+void* ml_encrypt(void* input);
+void* ml_decrypt(void* input);
+int64_t ml_hash(void* input);
 ```
+
+Each one calls the OCaml function registered under that name and reports an OCaml exception as an error.
 
 ### Python Wrapper (crypto_py.py)
 
 ```python
-import ctypes
-from pathlib import Path
-
-_lib = ctypes.CDLL(str(Path(__file__).parent / "libcrypto.so"))
-
-_lib.ml_encrypt.argtypes = [ctypes.c_char_p]
-_lib.ml_encrypt.restype = ctypes.c_char_p
-
 def encrypt(input: str) -> str:
     """Call OCaml encrypt function"""
-    result = _lib.ml_encrypt(input.encode('utf-8'))
-    if result is None:
-        raise CryptoError("encrypt returned NULL")
-    return result.decode('utf-8')
+    keep: list = []
+    try:
+        result = _lib.ml_encrypt(_to_ptr(("string",), input, keep))
+        _check_error()
+        try:
+            return _from_ptr(("string",), result)
+        finally:
+            _lib.polyglot_free_string(result)
+    except Exception as e:
+        raise CryptoError(f"encrypt failed: {e}") from e
 # ... similar for decrypt and hash
 ```
+
+A documentation comment (`(** ... *)`) on a `val` replaces the placeholder docstring.
 
 ## Key Concepts
 
@@ -172,8 +166,8 @@ def encrypt(input: str) -> str:
 
 ### Memory Safety
 - Proper CAMLparam/CAMLreturn macros in C
-- String ownership handled with strdup
-- No memory leaks
+- Results are copied into Python and then freed by the wrapper
+- OCaml exceptions become Python exceptions
 
 ### Zero Boilerplate
 - Write interface once (`.mli`)
@@ -182,18 +176,23 @@ def encrypt(input: str) -> str:
 
 ## Supported Types 
 
-| OCaml | C | Python |
-|-------|---|--------|
-| `string` | `char*` | `str` |
-| `int` | `int` | `int` |
-| `float` | `double` | `float` |
-| `bool` | `int` | `bool` |
-| `unit` | `void` | `None` |
+| OCaml | Python |
+|-------|--------|
+| `string` | `str` |
+| `int` | `int` |
+| `float` | `float` |
+| `bool` | `bool` |
+| `unit` | `None` |
+| `'a option` | `Optional[T]` |
+| `'a list` | `List[T]` |
+| `'a * 'b` | `Tuple[T, U]` |
+
+See [Type Mapping](../../docs/type-mapping.md) for the full list.
 
 ## Next Steps
 
 - Try adding more functions to `crypto.mli`
-- Regenerate with `polyglot-ffi generate crypto.mli -o generated/ -n crypto --force`
+- Regenerate with `polyglot-ffi generate crypto.mli -o generated/ -n crypto`
 - Experiment with different types (int, float, bool)
 - See [main documentation](../../docs/index.md) for more
 
@@ -206,11 +205,11 @@ pip install -e ../..  # Install from repo root
 
 **"Module not found: crypto_py"**
 - Make sure you built the OCaml library with `dune build`
-- The Python wrapper expects `libcrypto.so` in the same directory
+- The Python wrapper expects `libcrypto.so` next to it, and says so if it is missing
 
 **Parse errors**
 - Check `.mli` syntax matches `val name : type -> type` format
-- Currently only supports primitive types
+- Declarations that cannot be bound (nested modules, constants) are skipped with a warning
 
 ## Learn More
 

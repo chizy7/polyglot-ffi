@@ -71,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The generated build no longer hardcodes `gcc`, no longer links `-lunix` twice, and no longer prints `search path ... ctypes/foreign not found` on every build (#77)
 - Importing a wrapper whose library has not been built raises an `ImportError` that says where to run `dune build` (#77)
 - Linux and macOS are documented as the supported platforms; Windows is untested (#77)
+- Documentation brought in line with the changes above: the configuration API page, the `check` and top-level man pages, the example READMEs, the README quick start and the user testing guide no longer describe options that do not exist, generated code from before the marshaling rewrite, or copying sources into the output directory
 - `docs/configuration.md` described sections and options that do not exist (`[bindings]`, `[targets.python]`, `[types]`, `--config`, environment variables). It now documents the configuration that is read (#71)
 - Documentation comments (`(** ... *)`) in the `.mli` reach the generated code: each function's comment becomes its Python docstring and a comment above its prototype in the C header, a type's comment becomes the docstring of its handle class, and a comment at the top of the file becomes the module docstring. A comment may be before the declaration, after it, or on the same line (#69)
 - Type aliases (`type id = int`) are generated as the type they stand for instead of as an opaque pointer, which crashed when called (#62)

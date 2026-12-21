@@ -75,50 +75,42 @@ name = "math"
 version = "0.1.0"
 description = "Simple math library bindings"
 
-[bindings]
-source_files = ["src/math.mli"]
-output_dir = "generated"
+[source]
+language = "ocaml"
+dir = "src"
+files = ["math.mli"]
 
-[targets.python]
+[[targets]]
+language = "python"
+output_dir = "generated"
 enabled = true
 ```
 
 ## Step 4: Generate Bindings
 
+This directory has a `polyglot.toml`, so from here:
+
 ```bash
-# Initialize project (if starting fresh)
-polyglot-ffi init simple-math --lang python
+# Generate bindings for src/math.mli into generated/
+polyglot-ffi generate
 
-# Generate bindings
-polyglot-ffi generate src/math.mli --output generated --name math
-
-# Or use watch mode during development
+# Or regenerate on every save during development
 polyglot-ffi watch
 ```
 
 ## Step 5: Build OCaml Library
 
-**File: `Makefile`**
-
-```makefile
-.PHONY: all build clean
-
-all: build
-
-build:
-	dune build
-	cp _build/default/src/math.so generated/
-
-clean:
-	dune clean
-	rm -rf generated/*.so
-```
-
-Build the library:
+Put your implementation in `src/math.ml`, next to the interface. The generated dune file reads both from `src/`; you do not copy them.
 
 ```bash
-make build
+# Generate and build in one step
+polyglot-ffi generate --build
+
+# Or build what is already generated
+cd generated && dune build
 ```
+
+This creates `generated/libmath.so`, which the Python wrapper loads.
 
 ## Step 6: Use from Python
 
@@ -161,63 +153,53 @@ python example.py
 
 After running `polyglot-ffi generate`, you'll have:
 
-### OCaml Ctypes (`generated/type_description.ml`)
-
-```ocaml
-open Ctypes
-
-let int = Ctypes.int
-let float = Ctypes.float
-```
-
 ### OCaml Functions (`generated/function_description.ml`)
 
 ```ocaml
-open Ctypes
+module Functions (F : Ctypes.FOREIGN) = struct
+  open F
+  let add =
+    F.foreign "ml_add"
+      (int64_t @-> int64_t @-> returning int64_t)
 
-let add = foreign "ml_add" (int @-> int @-> returning int)
-let subtract = foreign "ml_subtract" (int @-> int @-> returning int)
-let multiply = foreign "ml_multiply" (float @-> float @-> returning float)
-let divide = foreign "ml_divide" (float @-> float @-> returning float)
-let power = foreign "ml_power" (float @-> int @-> returning float)
+  let multiply =
+    F.foreign "ml_multiply"
+      (double @-> double @-> returning double)
+
+  (* ... similar for the other functions *)
+end
 ```
 
-### C Stubs (`generated/stubs.c`)
+### C Stubs (`generated/math_stubs.c`, `generated/math_stubs.h`)
+
+The header declares one function per `val`, with its documentation comment:
 
 ```c
-#include <caml/mlvalues.h>
-#include <caml/memory.h>
-#include "stubs.h"
-
-CAMLprim value ml_add(value x, value y) {
-    CAMLparam2(x, y);
-    int c_x = Int_val(x);
-    int c_y = Int_val(y);
-    int result = add(c_x, c_y);
-    CAMLreturn(Val_int(result));
-}
-
-// ... similar for other functions
+/* Add two integers */
+int64_t ml_add(int64_t input, int64_t arg1);
 ```
+
+The `.c` file implements each of them by calling the OCaml function registered under that name, and reports an OCaml exception as an error instead of crashing.
 
 ### Python Wrapper (`generated/math_py.py`)
 
 ```python
-import ctypes
-from pathlib import Path
+_lib.ml_add.argtypes = [ctypes.c_int64, ctypes.c_int64]
+_lib.ml_add.restype = ctypes.c_int64
 
-_lib = ctypes.CDLL(str(Path(__file__).parent / "math.so"))
-
-# Configure signatures
-_lib.ml_add.argtypes = [ctypes.c_int, ctypes.c_int]
-_lib.ml_add.restype = ctypes.c_int
-
-def add(x: int, y: int) -> int:
-    """Add two integers."""
-    return _lib.ml_add(x, y)
+def add(input: int, arg1: int) -> int:
+    """Add two integers"""
+    try:
+        result = _lib.ml_add(_check_int(input), _check_int(arg1))
+        _check_error()
+        return result
+    except Exception as e:
+        raise MathError(f"add failed: {e}") from e
 
 # ... similar for other functions
 ```
+
+The docstring comes from the comment in `math.mli`. Parameters are named `input`, `arg1`, ... unless the `.mli` uses labelled arguments (`val add : x:int -> y:int -> int`).
 
 ## Key Learnings
 
@@ -284,8 +266,8 @@ After mastering this example:
 **Issue**: `ImportError: No module named 'math_py'`
 - **Solution**: Ensure `generated/` is in Python path or run from project root
 
-**Issue**: `OSError: math.so: cannot open shared object file`
-- **Solution**: Run `make build` to compile the OCaml library
+**Issue**: `ImportError: math_py cannot load the OCaml library libmath.so, which has not been built`
+- **Solution**: Run `polyglot-ffi generate --build`, or `dune build` in `generated/`
 
 **Issue**: `TypeError: Required argument 'x' (pos 1) not found`
 - **Solution**: Check function signature matches generated bindings
