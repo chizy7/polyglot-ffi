@@ -1,0 +1,159 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_4a78ec50748176 74
+README.md
+  s_1b84d8749be223::t_4a78ec50748176 52,57,65,71,80-83
+docs/api/config.md
+  s_1b84d8749be223::t_0f9437a412b2f2 3,5,15-20,33-38,41,47,49-50,54-55,60,63-66,70,73,75-78,83,85,88,96-97,100-110,115-116,119-126,128-134,137,139,141-146,148-152,155,157,160,162-164,167,169-173,175-179,181-185,187-191,196,199-200,202-205,213-215,220
+docs/api/generators.md
+  s_1b84d8749be223::t_79d6973f812ad7 79-80,85,87-90,92,94-121,123-128,132-133,135-138,140-143,145-146,148,151-152,232,235-236,239-240,243-264
+  s_1b84d8749be223::t_8d830d648349b6 308,311,324
+docs/api/index.md
+  s_1b84d8749be223::t_8d830d648349b6 194-195,203-204,210,212-214,216-217,219-220,222-225,228
+docs/faq.md
+  s_1b84d8749be223::t_8d830d648349b6 208
+docs/man/polyglot-ffi-check.1
+  s_1b84d8749be223::t_8d830d648349b6 8-9,12-13,16-17,20,22,25-26,28,30,32-34,36,38-43,46,52-54,57,62,64,67,69,74,77
+docs/man/polyglot-ffi.1
+  s_1b84d8749be223::t_8d830d648349b6 49-51,84
+docs/quickstart.md
+  s_1b84d8749be223::t_8d830d648349b6 283-284,289-290,293
+examples/README.md
+  s_1b84d8749be223::t_a9b243fcff547e 73-74,76-78,133-134,136-137,227,230-238
+examples/crypto-lib/README.md
+  s_1b84d8749be223::t_13d54cb3ed313c 73-76,78-80
+  s_1b84d8749be223::t_a5534e353c4ddc 165,167-168,170-171,173-174,177-178,182-200,202,204
+  s_1b84d8749be223::t_4a78ec50748176 277-279
+examples/data-processing/README.md
+  s_1b84d8749be223::t_2fe63d7f118790 157-159
+examples/simple-math/README.md
+  s_1b84d8749be223::t_13d54cb3ed313c 78-81,83-85
+  s_1b84d8749be223::t_6307ef66a5c001 91,93-95,97,103,105-107,109-110,113,159-170,173-175,178-179,182-183,187-197,202-203,269-270
+examples/simple/README.md
+  s_1b84d8749be223::t_6307ef66a5c001 89,92-93,128,130,132-135,138,146-154,158-159,169-170,179-190,195,208,212
+  s_1b84d8749be223::t_a9b243fcff547e 145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "8f48b4c1e70146fba7b1710ff65a0fbf8797ab81",
+  "branch": "docs/sync-with-recent-changes",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:1103e02a7a753c6644b8acd3d214fbbb9c706d586327aaec8bb76de1c5049ee9",
+      "total_additions": 444,
+      "total_deletions": 646,
+      "accepted_lines": 425,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:1103e02a7a753c6644b8acd3d214fbbb9c706d586327aaec8bb76de1c5049ee9",
+      "stats": {
+        "total_additions": 444,
+        "total_deletions": 646,
+        "accepted_lines": 425,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 1,
+            "total_deletions": 0,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "README.md": {
+            "total_additions": 10,
+            "total_deletions": 4,
+            "accepted_lines": 8,
+            "overriden_lines": 0
+          },
+          "docs/api/config.md": {
+            "total_additions": 118,
+            "total_deletions": 252,
+            "accepted_lines": 115,
+            "overriden_lines": 0
+          },
+          "docs/api/generators.md": {
+            "total_additions": 92,
+            "total_deletions": 32,
+            "accepted_lines": 87,
+            "overriden_lines": 0
+          },
+          "docs/api/index.md": {
+            "total_additions": 21,
+            "total_deletions": 25,
+            "accepted_lines": 17,
+            "overriden_lines": 0
+          },
+          "docs/faq.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-check.1": {
+            "total_additions": 33,
+            "total_deletions": 81,
+            "accepted_lines": 33,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi.1": {
+            "total_additions": 4,
+            "total_deletions": 16,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "docs/quickstart.md": {
+            "total_additions": 5,
+            "total_deletions": 5,
+            "accepted_lines": 5,
+            "overriden_lines": 0
+          },
+          "examples/README.md": {
+            "total_additions": 20,
+            "total_deletions": 16,
+            "accepted_lines": 19,
+            "overriden_lines": 0
+          },
+          "examples/crypto-lib/README.md": {
+            "total_additions": 41,
+            "total_deletions": 97,
+            "accepted_lines": 40,
+            "overriden_lines": 0
+          },
+          "examples/data-processing/README.md": {
+            "total_additions": 3,
+            "total_deletions": 3,
+            "accepted_lines": 3,
+            "overriden_lines": 0
+          },
+          "examples/simple-math/README.md": {
+            "total_additions": 54,
+            "total_deletions": 72,
+            "accepted_lines": 53,
+            "overriden_lines": 0
+          },
+          "examples/simple/README.md": {
+            "total_additions": 41,
+            "total_deletions": 42,
+            "accepted_lines": 39,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"8f48b4c1e70146fba7b1710ff65a0fbf8797ab81","tree":"483bdd7c8977881186146bdf01ca8ac1b7ae307e","files":{"CHANGELOG.md":"6ce03ea1c5aa26dc5d0cca148369244be1daf526","README.md":"5439fbb67b1ee39ffed4eca26af83f12eadfea54","docs/api/config.md":"3a70ac9634f4c173b17776c6afa5e6a5f8bba159","docs/api/generators.md":"51e932558148509820f9bfdb55a1550c4ee1c605","docs/api/index.md":"653900c900a7bb47b09c5d262f162f1cf7c4040f","docs/faq.md":"dc1c4848fa564aa807232e8bf3669cbe785e8355","docs/man/polyglot-ffi-check.1":"aadabeaacf071033389a8bce4d8ea1869cfad3b5","docs/man/polyglot-ffi.1":"c1ff29753842a13a5d233c5117ffda5572d6c6a6","docs/quickstart.md":"d906f6fe0e42b8eca470ad4e9a2f947a7121daf5","examples/README.md":"b167405aa45a4f6eff7bac57dac75ea060f977a0","examples/crypto-lib/README.md":"bb7a3f4553578305179b65dda3749d9fa980717f","examples/data-processing/README.md":"5a98bf619112e14dee8f54cea8732ce36eed8dd0","examples/simple-math/README.md":"ff34034cdb7048258f92661a935d76eab8fa4fd0","examples/simple/README.md":"211bf4370fff3f8bf54a6848fad1d4f495425d11"},"digest":"05e5fbfbfdb207d2181ef26402a6aa6c9cf8558175732764efa1bf08703b5ed2"}
+}
