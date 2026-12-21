@@ -589,6 +589,7 @@ def bindings(tmp_path_factory) -> Path:
     """Generate and build the bindings once; return the directory holding them."""
     root = tmp_path_factory.mktemp("marshal")
     (root / "shapes.mli").write_text(MLI, encoding="utf-8")
+    (root / "shapes.ml").write_text(ML, encoding="utf-8")
     out = root / "generated"
     generate_bindings(
         source_file=str(root / "shapes.mli"),
@@ -599,8 +600,7 @@ def bindings(tmp_path_factory) -> Path:
         force=True,
         verbose=False,
     )
-    (out / "shapes.mli").write_text(MLI, encoding="utf-8")
-    (out / "shapes.ml").write_text(ML, encoding="utf-8")
+    # The sources stay next to the interface; the dune file reads them from there
     build = subprocess.run(["dune", "build"], cwd=out, capture_output=True, text=True)
     assert build.returncode == 0, build.stderr
     return out

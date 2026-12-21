@@ -2,6 +2,9 @@
 Unit tests for code generators.
 """
 
+import sys
+from pathlib import Path
+
 import pytest
 
 from polyglot_ffi.generators.c_stubs_gen import CStubGenerator
@@ -245,50 +248,45 @@ class TestDuneGenerator:
         assert "(preamble" in result
 
     def test_generate_dune_with_libraries(self):
-        """Test generating dune file with OCaml libraries."""
+        """The user's libraries are passed to ocamlfind, which knows their link flags."""
         gen = DuneGenerator()
-        result = gen.generate_dune("example", ["str", "unix"])
+        result = gen.generate_dune("example", ["str", "unix", "zarith"])
 
         assert "(library" in result
-        assert "(libraries ctypes str unix)" in result
-        assert "-lcamlstr" in result
-        assert "-lunix" in result
+        assert "(libraries ctypes str unix zarith)" in result
+        assert result.count("-package threads.posix,str,unix,zarith") == 2
+        assert "-linkpkg" in result
+        # No hardcoded C libraries or compiler
+        assert "-lcamlstr" not in result
+        assert "-lunix" not in result
+        assert "gcc" not in result
 
-    def test_generate_dune_with_unknown_library(self):
-        """Test generating dune file with unknown library (no linker flags)."""
+    def test_generate_dune_does_not_repeat_libraries(self):
         gen = DuneGenerator()
-        result = gen.generate_dune("example", ["custom_lib"])
+        result = gen.generate_dune("example", ["threads.posix", "str", "str", "ctypes"])
 
-        assert "(libraries ctypes custom_lib)" in result
-        # Unknown library won't have linker flags
-        assert "-lcamlcustom_lib" not in result
+        assert "-package threads.posix,str,ctypes " in result
+        assert "(libraries ctypes threads.posix str)" in result
 
-    def test_format_packages_empty(self):
-        """Test formatting packages with no libraries."""
+    def test_generate_dune_builds_one_library_for_every_platform(self):
+        """One rule, named with the platform's extension, instead of one per system."""
+        result = DuneGenerator().generate_dune("example")
+
+        assert "(targets libexample%{ext_dll})" in result
+        assert "-output-obj -o libexample%{ext_dll}" in result
+        assert "enabled_if" not in result
+        assert "(deps example.ml example.mli example_stubs.c example_stubs.h)" in result
+        assert "-package threads.posix " in result
+
+    def test_generate_dune_reads_sources_from_their_directory(self):
         gen = DuneGenerator()
-        result = gen._format_packages(None)
-        assert result == ""
 
-        result = gen._format_packages([])
-        assert result == ""
+        result = gen.generate_dune("example", source_dir="../src")
+        assert "(copy_files# ../src/example.ml)" in result
+        assert "(copy_files# ../src/example.mli)" in result
 
-    def test_format_packages_with_libraries(self):
-        """Test formatting packages with libraries."""
-        gen = DuneGenerator()
-        result = gen._format_packages(["str", "unix"])
-        assert result == ",str,unix"
-
-    def test_get_library_link_flags_empty(self):
-        """Test getting linker flags with no libraries."""
-        gen = DuneGenerator()
-        result = gen._get_library_link_flags(None)
-        assert result == ""
-
-    def test_get_library_link_flags_with_known_libs(self):
-        """Test getting linker flags for known libraries."""
-        gen = DuneGenerator()
-        result = gen._get_library_link_flags(["str"])
-        assert "-lcamlstr" in result
+        for same_directory in (None, "", "."):
+            assert "copy_files" not in gen.generate_dune("example", source_dir=same_directory)
 
     def test_generate_dune_project(self):
         """Test generating dune-project file."""
@@ -297,6 +295,65 @@ class TestDuneGenerator:
 
         assert "(lang dune" in result
         assert "test_project" in result or "bindings" in result
+
+
+class TestLibraryLoading:
+    """How the generated wrapper finds and loads the shared library."""
+
+    def load(self, tmp_path, monkeypatch, platform, existing=(), fail=False):
+        """Execute a wrapper in a directory holding the named files; return what it loaded."""
+        import ctypes
+        from unittest.mock import MagicMock
+
+        from polyglot_ffi.parsers.ocaml import parse_mli_string
+
+        wrapper = PythonGenerator().generate(parse_mli_string("val f : int -> int"), "demo")
+        for name in existing:
+            (tmp_path / name).write_text("")
+        loaded = []
+
+        def fake_cdll(path):
+            loaded.append(Path(path).name)
+            if fail:
+                raise OSError("image not found")
+            return MagicMock()
+
+        monkeypatch.setattr(sys, "platform", platform)
+        monkeypatch.setattr(ctypes, "CDLL", fake_cdll)
+        namespace = {"__file__": str(tmp_path / "demo_py.py"), "__name__": "demo_py"}
+        exec(compile(wrapper, "demo_py.py", "exec"), namespace)
+        return loaded
+
+    @pytest.mark.parametrize(
+        ("platform", "existing", "expected"),
+        [
+            ("linux", ["libdemo.so"], "libdemo.so"),
+            ("darwin", ["libdemo.so"], "libdemo.so"),
+            # A library built from an older dune file
+            ("darwin", ["libdemo.dylib"], "libdemo.dylib"),
+            ("darwin", ["libdemo.so", "libdemo.dylib"], "libdemo.so"),
+            ("win32", ["libdemo.dll"], "libdemo.dll"),
+        ],
+    )
+    def test_loads_the_library_of_the_platform(
+        self, tmp_path, monkeypatch, platform, existing, expected
+    ):
+        assert self.load(tmp_path, monkeypatch, platform, existing) == [expected]
+
+    def test_missing_library_says_how_to_build_it(self, tmp_path, monkeypatch):
+        with pytest.raises(ImportError) as error:
+            self.load(tmp_path, monkeypatch, "linux", fail=True)
+
+        assert str(error.value) == (
+            "demo_py cannot load the OCaml library libdemo.so, which has not been built. "
+            f"Build it by running `dune build` in {tmp_path.resolve()}."
+        )
+
+    def test_library_that_does_not_load_reports_the_reason(self, tmp_path, monkeypatch):
+        with pytest.raises(ImportError) as error:
+            self.load(tmp_path, monkeypatch, "linux", ["libdemo.so"], fail=True)
+
+        assert "cannot load the OCaml library libdemo.so: image not found." in str(error.value)
 
 
 class TestMarshalChecks:

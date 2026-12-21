@@ -22,9 +22,6 @@ pip install -e ".[dev]"
 # Create new project
 polyglot-ffi init my-project
 
-# Create with specific languages
-polyglot-ffi init my-project --lang python --lang rust
-
 # Interactive mode
 polyglot-ffi init --interactive
 ```
@@ -32,7 +29,10 @@ polyglot-ffi init --interactive
 ### Generate Bindings
 
 ```bash
-# Basic generation
+# Everything listed in polyglot.toml
+polyglot-ffi generate
+
+# One file
 polyglot-ffi generate src/file.mli
 
 # With output directory
@@ -44,7 +44,7 @@ polyglot-ffi generate src/file.mli -n mylib
 # Preview without writing (dry-run)
 polyglot-ffi generate src/file.mli --dry-run
 
-# Force regeneration
+# Overwrite files that polyglot-ffi did not generate
 polyglot-ffi generate src/file.mli --force
 ```
 
@@ -80,11 +80,14 @@ polyglot-ffi check --lang python
 # Preview what will be deleted (dry-run)
 polyglot-ffi clean --dry-run
 
-# Clean generated files
+# Clean generated files (asks for confirmation)
 polyglot-ffi clean
 
-# Clean everything including directories
+# Also remove build output (_build, the shared library, caches)
 polyglot-ffi clean --all
+
+# Do not ask
+polyglot-ffi clean --yes
 ```
 
 ### Check Version
@@ -185,11 +188,14 @@ polyglot-ffi clean --help
 name = "my-project"
 version = "0.1.0"
 
-[bindings]
-source_files = ["src/api.mli"]
-output_dir = "generated"
+[source]
+language = "ocaml"
+dir = "src"
+files = ["api.mli"]
 
-[targets.python]
+[[targets]]
+language = "python"
+output_dir = "generated"
 enabled = true
 ```
 

@@ -72,13 +72,15 @@ Yes, through `polyglot.toml`:
 ```toml
 [source]
 language = "ocaml"
-interface_file = "src/mylib.mli"
+dir = "src"
+files = ["mylib.mli"]
 
 [[targets]]
 language = "python"
 output_dir = "bindings/python"
-module_name = "mylib"
 ```
+
+`polyglot-ffi generate` then writes the bindings for `src/mylib.mli` to `bindings/python/`. See the [Configuration Guide](configuration.md).
 
 ### How do I use the generated bindings?
 
@@ -311,25 +313,20 @@ val create_user : string -> int -> user
 1. Check the error message
 2. Verify your `.mli` syntax is correct
 3. Make sure all types are defined
-4. Try regenerating with `--force` flag
+4. Regenerate with `polyglot-ffi generate`
 
 ### Project names with hyphens causing errors
 
 **Issue:** Dune build fails with "invalid module name" or "invalid library name"
 
 **Solution:**
-Project names with hyphens (e.g., `my-crypto-lib`) are automatically sanitized in generated code. However, when copying source files to the `generated/` directory for building, you must rename them to use underscores:
+OCaml module names cannot contain hyphens, so the module of a project called `my-crypto-lib` is `my_crypto_lib`. `polyglot-ffi init` names the source files accordingly (`src/my_crypto_lib.mli`, `src/my_crypto_lib.ml`), and the generated files and Makefile use the same name. If you create the files yourself, name them with underscores.
 
-```bash
-# Don't do this
-cp src/my-crypto-lib.ml generated/
+The build reads the sources from the source directory, so there is nothing to copy into `generated/`. If you copied them there with an older version, remove the copies: dune otherwise reports `Multiple rules generated`.
 
-# Do this instead
-cp src/my-crypto-lib.ml generated/my_crypto_lib.ml
-cp src/my-crypto-lib.mli generated/my_crypto_lib.mli
-```
+### Does it work on Windows?
 
-This is required because OCaml module names cannot contain hyphens.
+Linux and macOS are supported. The generated build has not been tested on Windows.
 
 ### "Library ctypes not found" error
 

@@ -12,6 +12,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from polyglot_ffi.utils.errors import ConfigurationError
 
+# Target languages that have a generator: the ones `init` offers and
+# `generate` accepts.
+GENERATOR_TARGETS = ("python",)
+# Target languages a configuration may name. Those without a generator are
+# planned; they can be listed, but not generated yet.
+KNOWN_TARGETS = ("python", "rust", "c")
+
 
 class ProjectConfig(BaseModel):
     """Project-level configuration."""
@@ -54,9 +61,10 @@ class TargetConfig(BaseModel):
     @classmethod
     def validate_language(cls, v: str) -> str:
         """Validate target language."""
-        supported = ["python", "rust", "c"]
-        if v.lower() not in supported:
-            raise ValueError(f"Unsupported target language: {v}. Supported: {', '.join(supported)}")
+        if v.lower() not in KNOWN_TARGETS:
+            raise ValueError(
+                f"Unsupported target language: {v}. Supported: {', '.join(KNOWN_TARGETS)}"
+            )
         return v.lower()
 
 
@@ -186,6 +194,11 @@ def load_config(config_path: Path) -> PolyglotConfig:
         )
 
 
+def default_output_dir(lang: str, target_langs: list[str]) -> str:
+    """The output directory a new project gets: "generated", split by language if several."""
+    return "generated" if len(target_langs) == 1 else f"generated/{lang}"
+
+
 def create_default_config(project_name: str, target_langs: list[str]) -> dict[str, Any]:
     """
     Create a default polyglot.toml configuration.
@@ -209,7 +222,11 @@ def create_default_config(project_name: str, target_langs: list[str]) -> dict[st
             "files": [f"{project_name}.mli"],
         },
         "targets": [
-            {"language": lang, "output_dir": f"generated/{lang}", "enabled": True}
+            {
+                "language": lang,
+                "output_dir": default_output_dir(lang, target_langs),
+                "enabled": True,
+            }
             for lang in target_langs
         ],
         "build": {
@@ -230,14 +247,16 @@ def validate_config(config: PolyglotConfig) -> list[str]:
     """
     warnings = []
 
-    # Check if source files exist
-    if config.source.dir:
-        source_dir = Path(config.source.dir)
-        if not source_dir.exists():
-            warnings.append(f"Source directory does not exist: {source_dir}")
+    # Check if source files exist. Entries may be glob patterns, which are
+    # allowed to match nothing yet.
+    source_dir = Path(config.source.dir or "src")
+    if config.source.dir and not source_dir.exists():
+        warnings.append(f"Source directory does not exist: {source_dir}")
 
     for source_file in config.source.files:
-        file_path = Path(config.source.dir or ".") / source_file
+        if any(char in source_file for char in "*?["):
+            continue
+        file_path = source_dir / source_file
         if not file_path.exists():
             warnings.append(f"Source file not found: {file_path}")
 
@@ -249,5 +268,15 @@ def validate_config(config: PolyglotConfig) -> list[str]:
     # Warn if no targets are enabled
     if not any(t.enabled for t in config.targets):
         warnings.append("No target languages are enabled")
+
+    # Targets and settings that are accepted but have no effect
+    for target in config.targets:
+        if target.enabled and target.language not in GENERATOR_TARGETS:
+            warnings.append(
+                f"Target '{target.language}' has no generator yet; "
+                f"supported: {', '.join(GENERATOR_TARGETS)}"
+            )
+    if config.type_mappings:
+        warnings.append("[type_mappings] is not used yet and has no effect")
 
     return warnings

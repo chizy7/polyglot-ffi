@@ -130,16 +130,13 @@ opam install dune ctypes ctypes-foreign
 Then build your bindings:
 
 ```bash
-# Copy implementation to generated directory
-# Note: If your project name has hyphens, rename files to use underscores
-cp src/my-crypto-lib.ml generated/my_crypto_lib.ml
-cp src/my-crypto-lib.mli generated/my_crypto_lib.mli
-
 cd generated
 dune build
 ```
 
-**Important:** When copying source files with hyphens in their names, rename them to use underscores (e.g., `my-crypto-lib.ml` → `my_crypto_lib.ml`). This ensures compatibility with OCaml's module naming requirements.
+Or simply `make build` from the project root.
+
+The build reads `src/my_crypto_lib.ml` and `src/my_crypto_lib.mli` where they are; you do not copy them into `generated/`. The files are named after the OCaml module, so a project called `my-crypto-lib` has sources called `my_crypto_lib` (OCaml module names cannot contain hyphens).
 
 **Using OCaml Standard Libraries:**
 If your OCaml code uses libraries like `Str`, `Unix`, or `Thread`, specify them in your `polyglot.toml`:
@@ -152,7 +149,7 @@ files = ["my_crypto_lib.mli"]
 libraries = ["str", "unix"]  # Add libraries your code uses
 ```
 
-See [Configuration Guide](configuration.md#using-ocaml-standard-libraries) for more details.
+See [Configuration Guide](configuration.md#using-ocaml-libraries) for more details.
 
 ### Step 6: Use from Python
 
@@ -186,7 +183,7 @@ polyglot-ffi generate src/module.mli -o bindings/ -n mymodule
 # Dry run (see what would be generated)
 polyglot-ffi generate src/module.mli --dry-run
 
-# Force regeneration
+# Overwrite files in the output directory that polyglot-ffi did not generate
 polyglot-ffi generate src/module.mli --force
 ```
 
@@ -304,35 +301,37 @@ my-project/
 [project]
 name = "my-project"
 version = "0.1.0"
-source_lang = "ocaml"
 
-[languages.ocaml]
-source_dir = "src"
-build_system = "dune"
+[source]
+language = "ocaml"
+dir = "src"
+files = ["my_project.mli"]
 
-[languages.python]
-target_dir = "generated"
-min_version = "3.8"
+[[targets]]
+language = "python"
+output_dir = "generated"
+enabled = true
 
-[bindings]
-auto_discover = true
-interfaces = ["src/my-project.mli"]
-
-[generate]
-watch = false
-verbose = false
+[build]
+auto_build = false
 ```
+
+`polyglot-ffi generate` and `polyglot-ffi watch` take everything from this file. See the [Configuration Guide](configuration.md).
 
 ## Advanced Features
 
 ### Watch Mode (Auto-regenerate)
 
 ```bash
-# Watch files and auto-regenerate on changes
-polyglot-ffi watch src/*.mli
+# Watch the files listed in polyglot.toml, and polyglot.toml itself
+polyglot-ffi watch
 
-# Watch with auto-build
-polyglot-ffi watch src/*.mli --build
+# Rebuild after each regeneration
+polyglot-ffi watch --build
+
+# Watch particular files, or a directory and everything below it
+polyglot-ffi watch src/*.mli
+polyglot-ffi watch src/
 ```
 
 ### Validate Configuration
@@ -351,9 +350,14 @@ polyglot-ffi check --check-deps
 # Preview what will be deleted
 polyglot-ffi clean --dry-run
 
-# Actually clean
+# Remove generated files (asks first; --yes skips the question)
 polyglot-ffi clean
+
+# Also remove build output
+polyglot-ffi clean --all
 ```
+
+Only files that polyglot-ffi generated are removed.
 
 ## Next Steps
 

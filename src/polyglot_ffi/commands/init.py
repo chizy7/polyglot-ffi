@@ -2,10 +2,15 @@
 Init command implementation.
 """
 
+import shutil
 from pathlib import Path
 from typing import Any
 
+from polyglot_ffi.core.config import GENERATOR_TARGETS, default_output_dir
 from polyglot_ffi.utils.naming import sanitize_module_name
+
+# Project templates. There is one; the option exists so more can be added.
+TEMPLATES = ("library",)
 
 
 def init_project(
@@ -14,26 +19,62 @@ def init_project(
     """
     Initialize a new polyglot-ffi project.
 
+    Nothing is created unless the whole project can be: the name and the
+    target languages are checked first, and a project that fails part-way is
+    removed again.
+
     Args:
-        name: Project name
+        name: Project name, which is also the name of the directory to create
         target_langs: List of target languages
-        template: Project template to use
+        template: Project template to use (only "library" exists)
         verbose: Enable verbose output
 
     Returns:
         Dictionary with initialization results
+
+    Raises:
+        ValueError: if the name, a language or the template is not valid, or
+            the directory already exists
     """
+    # A project name is one directory name, not a path
+    if name in (".", "..") or any(separator in name for separator in "/\\"):
+        raise ValueError(
+            f"Project name '{name}' is invalid: it must be a name, not a path.\n"
+            f"  Suggestions:\n"
+            f"  • Change to the parent directory first, then run: polyglot-ffi init <name>"
+        )
+
+    # Sanitize module name for OCaml (replace hyphens with underscores).
+    # This rejects names that cannot be module names.
+    safe_module_name = sanitize_module_name(name)
+
+    target_langs = list(dict.fromkeys(lang.lower() for lang in target_langs))
+    for lang in target_langs:
+        if lang not in GENERATOR_TARGETS:
+            raise ValueError(
+                f"Unsupported target language: {lang}. Supported: {', '.join(GENERATOR_TARGETS)}"
+            )
+    if template not in TEMPLATES:
+        raise ValueError(f"Unknown template: {template}. Available: {', '.join(TEMPLATES)}")
+
     project_path = Path(name)
 
     if project_path.exists():
         raise ValueError(f"Directory '{name}' already exists")
 
-    # Create project structure
-    project_path.mkdir(parents=True)
-    (project_path / "src").mkdir()
+    project_path.mkdir()
+    try:
+        return _write_project(project_path, name, safe_module_name, target_langs)
+    except BaseException:
+        shutil.rmtree(project_path, ignore_errors=True)
+        raise
 
-    # Sanitize module name for OCaml (replace hyphens with underscores)
-    safe_module_name = sanitize_module_name(name)
+
+def _write_project(
+    project_path: Path, name: str, safe_module_name: str, target_langs: list[str]
+) -> dict[str, Any]:
+    """Write the files of a new project into its (empty) directory."""
+    (project_path / "src").mkdir()
 
     # Create polyglot.toml
     config_content = generate_config(name, safe_module_name, target_langs)
@@ -66,12 +107,14 @@ let () =
 """
     (project_path / "src" / f"{safe_module_name}.ml").write_text(example_ml, encoding="utf-8")
 
+    output_dir = default_output_dir(target_langs[0], target_langs)
+
     # Create README
-    readme_content = generate_readme(name, target_langs)
+    readme_content = generate_readme(name, target_langs, safe_module_name, output_dir)
     (project_path / "README.md").write_text(readme_content, encoding="utf-8")
 
     # Create Makefile
-    makefile_content = generate_makefile(name)
+    makefile_content = generate_makefile(name, safe_module_name, output_dir)
     (project_path / "Makefile").write_text(makefile_content, encoding="utf-8")
 
     # Create .gitignore
@@ -134,7 +177,8 @@ def generate_config(name: str, safe_module_name: str, target_langs: list[str]) -
     """Generate polyglot.toml configuration file."""
     # Generate [[targets]] array entries
     targets_str = "\n".join(
-        f'[[targets]]\nlanguage = "{lang}"\noutput_dir = "generated/{lang}"\nenabled = true\n'
+        f'[[targets]]\nlanguage = "{lang}"\n'
+        f'output_dir = "{default_output_dir(lang, target_langs)}"\nenabled = true\n'
         for lang in target_langs
     )
 
@@ -157,8 +201,22 @@ auto_build = false
 """
 
 
-def generate_readme(name: str, target_langs: list[str]) -> str:
-    """Generate README.md file."""
+def generate_readme(
+    name: str,
+    target_langs: list[str],
+    module_name: str | None = None,
+    output_dir: str = "generated",
+) -> str:
+    """
+    Generate README.md file.
+
+    Args:
+        name: Project name, as the user wrote it
+        target_langs: Target languages of the project
+        module_name: Name of the OCaml module (default: the project name, sanitized)
+        output_dir: Where the bindings are generated
+    """
+    module = module_name or sanitize_module_name(name)
     return f"""# {name}
 
 Auto-generated FFI bindings project using Polyglot FFI.
@@ -185,28 +243,28 @@ make test
 {name}/
 ├── polyglot.toml         # Polyglot FFI configuration
 ├── src/
-│   ├── {name}.mli        # OCaml interface (edit this)
-│   └── {name}.ml         # OCaml implementation (edit this)
-└── generated/            # Generated bindings (don't edit)
+│   ├── {module}.mli        # OCaml interface (edit this)
+│   └── {module}.ml         # OCaml implementation (edit this)
+└── {output_dir}/            # Generated bindings (don't edit)
     ├── type_description.ml
     ├── function_description.ml
-    ├── {name}_stubs.c
-    ├── {name}_stubs.h
+    ├── {module}_stubs.c
+    ├── {module}_stubs.h
     ├── dune
     ├── dune-project
-    └── {name}_py.py      # Python wrapper
+    └── {module}_py.py      # Python wrapper
 ```
 
 ## Development Workflow
 
-1. Edit `src/{name}.mli` to define your API
+1. Edit `src/{module}.mli` to define your API
 2. Run `polyglot-ffi generate` to generate bindings
-3. Implement functions in `src/{name}.ml`
+3. Implement functions in `src/{module}.ml`
 4. Build with `make build`
-5. Use from Python:
+5. Use from Python, with `{output_dir}` on the module search path:
 
 ```python
-from {name}_py import greet, add
+from {module}_py import greet, add
 
 print(greet("World"))  # Hello, World!
 print(add(2, 3))       # 5
@@ -214,44 +272,54 @@ print(add(2, 3))       # 5
 
 ## Generated Files
 
-Don't edit files in `generated/` - they are auto-generated.
+Don't edit files in `{output_dir}/` - they are auto-generated.
 Run `polyglot-ffi generate` to regenerate after changing `.mli` files.
 
 ## Learn More
 
-- [Polyglot FFI Documentation](https://github.com/yourorg/polyglot-ffi)
+- [Polyglot FFI Documentation](https://chizy7.github.io/polyglot-ffi/)
 - [OCaml Ctypes](https://github.com/ocamllabs/ocaml-ctypes)
 """
 
 
-def generate_makefile(name: str) -> str:
-    """Generate Makefile for the project."""
+def generate_makefile(
+    name: str, module_name: str | None = None, output_dir: str = "generated"
+) -> str:
+    """
+    Generate Makefile for the project.
+
+    Args:
+        name: Project name, as the user wrote it
+        module_name: Name of the OCaml module (default: the project name, sanitized)
+        output_dir: Where the bindings are generated
+    """
+    module = module_name or sanitize_module_name(name)
     return f"""# Makefile for {name}
 
-.PHONY: generate build clean test
+.PHONY: generate build clean test help
 
-# Generate bindings from .mli files
+# Generate bindings from the .mli files listed in polyglot.toml
 generate:
 	@echo "Generating bindings..."
-	polyglot-ffi generate src/{name}.mli -o generated -n {name}
+	polyglot-ffi generate
 	@echo "✓ Bindings generated"
 
-# Build OCaml library
+# Build the OCaml library (the sources are read from src/)
 build: generate
 	@echo "Building OCaml library..."
-	cd generated && dune build
+	cd {output_dir} && dune build
 	@echo "✓ Build complete"
 
-# Clean generated files
+# Remove generated files and build output
 clean:
 	@echo "Cleaning..."
-	rm -rf generated/
+	polyglot-ffi clean --all --yes
 	@echo "✓ Clean complete"
 
-# Test from Python
+# Check that the bindings load in Python
 test: build
 	@echo "Testing Python bindings..."
-	cd generated && python3 -c "from {name}_py import greet, add; print(greet('Test')); print(add(2, 3))"
+	cd {output_dir} && python3 -c "import {module}_py; print('loaded', {module}_py.__name__)"
 	@echo "✓ Tests passed"
 
 # Help

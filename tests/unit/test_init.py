@@ -31,7 +31,7 @@ class TestInitProject:
         result = init_project(
             name="my_project",
             target_langs=["python"],
-            template="basic",
+            template="library",
             verbose=False,
         )
 
@@ -50,7 +50,7 @@ class TestInitProject:
         init_project(
             name="test_project",
             target_langs=["python"],
-            template="basic",
+            template="library",
             verbose=False,
         )
 
@@ -75,7 +75,7 @@ class TestInitProject:
         init_project(
             name="example",
             target_langs=["python"],
-            template="basic",
+            template="library",
             verbose=False,
         )
 
@@ -96,7 +96,7 @@ class TestInitProject:
         init_project(
             name="example",
             target_langs=["python"],
-            template="basic",
+            template="library",
             verbose=False,
         )
 
@@ -119,7 +119,7 @@ class TestInitProject:
             init_project(
                 name="existing",
                 target_langs=["python"],
-                template="basic",
+                template="library",
                 verbose=False,
             )
 
@@ -132,7 +132,7 @@ class TestInitProject:
         result = init_project(
             name="filetest",
             target_langs=["python"],
-            template="basic",
+            template="library",
             verbose=False,
         )
 
@@ -146,22 +146,94 @@ class TestInitProject:
         assert "src/filetest.mli" in files
         assert "src/filetest.ml" in files
 
-    def test_init_with_multiple_targets(self, temp_dir, monkeypatch):
-        """Test init with multiple target languages."""
+    def test_init_rejects_targets_without_a_generator(self, temp_dir, monkeypatch):
+        """A project that `generate` could do nothing with is not created."""
         monkeypatch.chdir(temp_dir)
 
-        result = init_project(
-            name="multi",
-            target_langs=["python", "rust"],
-            template="basic",
-            verbose=False,
+        for langs in (["python", "rust"], ["go"], ["cobol"]):
+            with pytest.raises(ValueError) as error:
+                init_project(name="multi", target_langs=langs, template="library", verbose=False)
+            assert "Unsupported target language" in str(error.value)
+            assert "Supported: python" in str(error.value)
+
+        assert not (temp_dir / "multi").exists()
+
+    def test_init_rejects_unknown_templates(self, temp_dir, monkeypatch):
+        monkeypatch.chdir(temp_dir)
+
+        with pytest.raises(ValueError, match="Unknown template: fancy. Available: library"):
+            init_project(name="p", target_langs=["python"], template="fancy", verbose=False)
+
+        assert not (temp_dir / "p").exists()
+
+    @pytest.mark.parametrize(
+        "name", ["123abc", "my lib", "my.lib", "a/b", "a\\b", "_x", "", ".", "..", "../up"]
+    )
+    def test_init_leaves_nothing_behind_for_an_invalid_name(self, temp_dir, monkeypatch, name):
+        """The name is checked before anything is created, so a retry is not blocked."""
+        project = temp_dir / "project"
+        project.mkdir()
+        monkeypatch.chdir(project)
+
+        with pytest.raises(ValueError):
+            init_project(name=name, target_langs=["python"], template="library", verbose=False)
+
+        assert list(project.iterdir()) == []
+        assert [p.name for p in temp_dir.iterdir()] == ["project"]
+
+    def test_init_removes_the_project_if_it_cannot_be_completed(
+        self, temp_dir, monkeypatch, mocker
+    ):
+        monkeypatch.chdir(temp_dir)
+        mocker.patch(
+            "polyglot_ffi.commands.init.generate_makefile", side_effect=OSError("disk full")
         )
 
-        assert result["success"]
+        with pytest.raises(OSError, match="disk full"):
+            init_project(name="p", target_langs=["python"], template="library", verbose=False)
 
-        # Config should be generated with multiple targets
-        config_path = temp_dir / "multi" / "polyglot.toml"
-        assert config_path.exists()
+        assert not (temp_dir / "p").exists()
+
+    def test_init_accepts_a_language_in_any_case_once(self, temp_dir, monkeypatch):
+        monkeypatch.chdir(temp_dir)
+
+        init_project(name="p", target_langs=["Python", "python"], template="library", verbose=False)
+
+        config = (temp_dir / "p" / "polyglot.toml").read_text()
+        assert config.count("[[targets]]") == 1
+        assert 'language = "python"' in config
+
+    def test_init_with_a_hyphenated_name(self, temp_dir, monkeypatch):
+        """The directory keeps the name; files and commands use the module name."""
+        monkeypatch.chdir(temp_dir)
+
+        init_project(name="my-lib", target_langs=["python"], template="library", verbose=False)
+
+        project = temp_dir / "my-lib"
+        assert (project / "src" / "my_lib.mli").exists()
+        makefile = (project / "Makefile").read_text(encoding="utf-8")
+        readme = (project / "README.md").read_text(encoding="utf-8")
+        assert "import my_lib_py" in makefile
+        assert "my-lib.mli" not in makefile + readme
+        assert "my-lib_py" not in makefile + readme
+        assert "from my_lib_py import greet, add" in readme
+        assert "yourorg" not in readme
+
+    def test_init_project_is_valid_and_consistent(self, temp_dir, monkeypatch):
+        """The config passes `check`, and the Makefile builds where `generate` writes."""
+        from polyglot_ffi.core.config import load_config, validate_config
+        from polyglot_ffi.core.jobs import resolve_jobs
+
+        monkeypatch.chdir(temp_dir)
+        init_project(name="demo", target_langs=["python"], template="library", verbose=False)
+        monkeypatch.chdir(temp_dir / "demo")
+
+        config = load_config(Path("polyglot.toml"))
+        assert validate_config(config) == []
+        (job,) = resolve_jobs()
+        assert job.source_file == Path("src/demo.mli")
+        assert job.output_dir == Path("generated")
+        assert "cd generated && dune build" in Path("Makefile").read_text(encoding="utf-8")
 
 
 class TestGenerateConfig:
@@ -270,11 +342,10 @@ class TestGenerateMakefile:
         assert "test:" in makefile
 
     def test_generate_makefile_generate_target(self):
-        """Test that generate target calls polyglot-ffi."""
+        """The generate target lets polyglot.toml say what to generate."""
         makefile = generate_makefile("example")
 
-        assert "polyglot-ffi generate" in makefile
-        assert "example.mli" in makefile
+        assert "\tpolyglot-ffi generate\n" in makefile
 
     def test_generate_makefile_build_target(self):
         """Test that build target uses dune."""
@@ -286,20 +357,26 @@ class TestGenerateMakefile:
         """Test that clean target removes generated files."""
         makefile = generate_makefile("cleantest")
 
-        assert "rm -rf generated" in makefile or "rm -rf generated/" in makefile
+        assert "polyglot-ffi clean --all --yes" in makefile
+        assert "rm -rf" not in makefile
 
     def test_generate_makefile_test_target(self):
-        """Test that test target runs Python tests."""
+        """The test target loads the wrapper without naming its functions."""
         makefile = generate_makefile("pytest")
 
-        assert "python" in makefile.lower()
-        # Should test the generated Python bindings
-        assert "greet" in makefile
-        assert "add" in makefile
+        assert 'python3 -c "import pytest_py;' in makefile
+        assert "greet" not in makefile
 
-    def test_generate_makefile_has_help(self):
-        """Test that Makefile includes help target."""
-        makefile = generate_makefile("help_test")
+    def test_generate_makefile_uses_the_module_name(self):
+        """A hyphenated project name is not a module name."""
+        makefile = generate_makefile("my-lib", "my_lib", "generated")
 
-        # Should have help target
-        assert "help:" in makefile or "Available targets" in makefile
+        assert "Makefile for my-lib" in makefile
+        assert "import my_lib_py" in makefile
+        assert "my-lib_py" not in makefile
+        assert generate_makefile("my-lib") == makefile
+
+    def test_generate_makefile_uses_the_output_directory(self):
+        makefile = generate_makefile("lib", "lib", "out/python")
+
+        assert makefile.count("cd out/python && ") == 2

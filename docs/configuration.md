@@ -6,11 +6,9 @@ Complete reference for configuring Polyglot FFI projects.
 
 Polyglot FFI uses `polyglot.toml` for project configuration. This file is created automatically by `polyglot-ffi init` and can be customized for your needs.
 
-**Location:** Project root directory
+**Location:** the project root. The commands look for `polyglot.toml` in the directory they are run in.
 
-If `polyglot.toml` exists, `polyglot-ffi generate` reads it even when you pass a source
-file explicitly, because it can supply OCaml libraries. An invalid file stops generation
-and reports the error with a location and suggestions.
+`generate` and `watch` read the same settings in the same way, so they always write the same files. An invalid file stops the command and reports the error with a location and suggestions.
 
 ## Quick Example
 
@@ -19,160 +17,109 @@ and reports the error with a location and suggestions.
 name = "my-crypto-lib"
 version = "0.1.0"
 description = "FFI bindings for crypto library"
-authors = ["Your Name <you@example.com>"]
 
-[bindings]
-source_dir = "src"
+[source]
+language = "ocaml"
+dir = "src"
+files = ["crypto.mli"]
+libraries = ["str"]
+
+[[targets]]
+language = "python"
 output_dir = "generated"
-source_files = ["src/crypto.mli", "src/hash.mli"]
-auto_discover = false
-
-[targets.python]
 enabled = true
-output_dir = "generated/python"
-module_prefix = "crypto"
+
+[build]
+auto_build = false
 ```
+
+With this file, `polyglot-ffi generate` reads `src/crypto.mli` and writes the bindings to `generated/`.
 
 ## Configuration Reference
 
 ### [project]
 
-Project metadata and general settings.
+Project metadata.
 
 **Required:**
 - `name` (string) - Project name
-  ```toml
-  name = "my-project"
-  ```
 
 **Optional:**
 - `version` (string) - Project version (default: `"0.1.0"`)
 - `description` (string) - Project description
 - `authors` (array) - List of authors
-  ```toml
-  version = "1.0.0"
-  description = "My awesome FFI bindings"
-  authors = ["Alice <alice@example.com>", "Bob <bob@example.com>"]
-  ```
+
+```toml
+[project]
+name = "my-project"
+version = "1.0.0"
+description = "My FFI bindings"
+authors = ["Alice <alice@example.com>"]
+```
 
 ### [source]
 
-Source language configuration.
+What to generate bindings from.
 
 **Required:**
-- `language` (string) - Source language (currently only `"ocaml"` is supported)
+- `language` (string) - Source language. Only `"ocaml"` is supported.
 
 **Optional:**
-- `dir` (string) - Source directory (default: `"src"`)
-- `files` (array) - List of `.mli` files to process
-- `libraries` (array) - Additional OCaml libraries to link (default: `[]`)
-  - Supported libraries: `str`, `unix`, `threads`, and others
-  - Automatically adds required C library flags (e.g., `-lcamlstr` for `str`)
-  - Example: `["str", "unix"]`
-- `exclude` (array) - Files to exclude from processing
+- `dir` (string) - Directory the files are in (default: `"src"`)
+- `files` (array) - The `.mli` files to process, relative to `dir`. An entry may be a glob pattern such as `"*.mli"` or `"**/*.mli"`. Every file listed is generated.
+- `exclude` (array) - Files to leave out. Each entry is a file name or a pattern, matched against the file name and against the path relative to `dir`.
+- `libraries` (array) - OCaml libraries your code uses (default: `[]`), by their findlib name: `["str", "unix"]`, `["zarith"]`.
 
-**Example:**
 ```toml
 [source]
 language = "ocaml"
 dir = "src"
-files = ["api.mli", "utils.mli"]
-libraries = ["str", "unix"]  # Link OCaml str and unix libraries
+files = ["*.mli"]
+exclude = ["internal.mli"]
+libraries = ["str", "unix"]
 ```
 
-### [bindings]
+Each `.mli` needs its implementation next to it, with the same name: `src/api.mli` and `src/api.ml`. The generated build reads both from there. You do not copy them into the output directory.
 
-Bindings generation configuration.
+### [[targets]]
 
-**Optional:**
-- `source_dir` (string) - Source directory (default: `"src"`)
-- `output_dir` (string) - Output directory (default: `"generated"`)
-- `source_files` (array) - List of `.mli` files to process
-- `auto_discover` (boolean) - Auto-discover `.mli` files (default: `true`)
+One entry per target language. At least one is required. Note the double brackets: `targets` is a list.
 
-**Example:**
+- `language` (string, required) - Target language. Only `"python"` can be generated. `"rust"` and `"c"` are accepted so that a planned target can be listed, but they must stay disabled until a generator exists.
+- `output_dir` (string) - Where the bindings are written (default: `"generated"`)
+- `enabled` (boolean) - Whether `generate` produces this target (default: `true`)
+
 ```toml
-[bindings]
-source_dir = "src"
+[[targets]]
+language = "python"
 output_dir = "generated"
-source_files = ["src/api.mli", "src/utils.mli"]
-auto_discover = false  # Only process listed files
-```
-
-### [targets.python]
-
-Python-specific configuration.
-
-**Optional:**
-- `enabled` (boolean) - Enable Python target (default: `true`)
-- `output_dir` (string) - Python output directory
-- `module_prefix` (string) - Prefix for generated modules
-- `min_version` (string) - Minimum Python version (default: `"3.8"`)
-
-**Example:**
-```toml
-[targets.python]
 enabled = true
-output_dir = "generated/python"
-module_prefix = "mylib"
-min_version = "3.9"
 ```
 
-### [targets.rust]
+`generate` stops with an error if no target is enabled, or if an enabled target has no generator.
 
-Rust-specific configuration (future support).
+**Where the files go.** With one source file, the bindings are written straight into `output_dir`. With several, each module gets its own directory, `output_dir/<module>/`, because each is a separate dune project with its own shared library.
 
-**Optional:**
-- `enabled` (boolean) - Enable Rust target (default: `false`)
-- `output_dir` (string) - Rust output directory
-- `crate_name` (string) - Rust crate name
-
-**Example:**
-```toml
-[targets.rust]
-enabled = true
-output_dir = "generated/rust"
-crate_name = "mylib_ffi"
-```
-
-### [types]
-
-Custom type mappings.
-
-Define custom type mappings for your project:
-
-```toml
-[types.binary_data]
-ocaml = "bytes"
-python = "bytes"
-rust = "Vec<u8>"
-c = "uint8_t*"
-
-[types.timestamp]
-ocaml = "float"
-python = "datetime.datetime"
-rust = "SystemTime"
-c = "double"
-```
+**The output directory has to be inside the project.** `polyglot-ffi clean` refuses an `output_dir` that is the project directory itself, a parent of it, or somewhere outside it.
 
 ### [build]
 
-Build system configuration.
+- `auto_build` (boolean) - Build after `generate` (default: `false`). The command fails if the build fails.
+- `build_command` (string) - The command to build with, run by the shell in the project directory. Without it, `dune build` is run in each output directory. `watch --build` uses it too.
 
-**Optional:**
-- `system` (string) - Build system (`"dune"`, `"make"`, etc.)
-- `auto_build` (boolean) - Auto-build after generation (default: `false`)
-
-**Example:**
 ```toml
 [build]
-system = "dune"
 auto_build = true
+build_command = "make build"
 ```
 
-## Complete Example
+### Settings that are not used yet
 
-A full-featured configuration file:
+`[type_mappings]` is accepted and has no effect: the type mappings are built in (see [Type Mapping](type-mapping.md)). `polyglot-ffi check` reports it, along with enabled targets that have no generator.
+
+Unknown sections are ignored.
+
+## Complete Example
 
 ```toml
 # Project metadata
@@ -182,65 +129,64 @@ version = "0.1.0"
 description = "FFI bindings for cryptographic library"
 authors = ["Jane Developer <jane@example.com>"]
 
-# Source configuration
+# What to read
 [source]
 language = "ocaml"
 dir = "src"
 files = ["crypto.mli", "hash.mli"]
-libraries = ["str", "unix"]  # Link OCaml str and unix libraries
+libraries = ["str", "unix"]
 
-# Bindings configuration
-[bindings]
-source_dir = "src"
+# What to write: generated/crypto/ and generated/hash/
+[[targets]]
+language = "python"
 output_dir = "generated"
-source_files = ["src/crypto.mli", "src/hash.mli"]
-auto_discover = false
-
-# Python target
-[targets.python]
 enabled = true
-output_dir = "generated/python"
-module_prefix = "crypto"
-min_version = "3.8"
 
-# Rust target (future)
-[targets.rust]
-enabled = false
+# Planned, not generated yet
+[[targets]]
+language = "rust"
 output_dir = "generated/rust"
-crate_name = "crypto_ffi"
+enabled = false
 
-# Custom type mappings
-[types.binary_data]
-ocaml = "bytes"
-python = "bytes"
-rust = "Vec<u8>"
-c = "uint8_t*"
-
-# Build configuration
 [build]
-system = "dune"
 auto_build = false
 ```
 
 ## CLI Override
 
-Command-line options override configuration file settings:
+Whatever the command line does not say comes from the configuration. Options override it:
 
 ```bash
-# Override output directory
+# Generate everything the configuration lists
+polyglot-ffi generate
+
+# One file, with the configured output directory and libraries
+polyglot-ffi generate src/module.mli
+
+# Override the output directory
 polyglot-ffi generate src/module.mli -o custom-output/
 
-# Override module name
+# Override the module name (one source file only)
 polyglot-ffi generate src/module.mli -n custom_name
 
-# Dry run (preview only)
-polyglot-ffi generate src/module.mli --dry-run
+# Generate a target that is disabled in the configuration
+polyglot-ffi generate --target python
 
-# Force regeneration
-polyglot-ffi generate src/module.mli --force
+# Dry run (preview only)
+polyglot-ffi generate --dry-run
 
 # Verbose output
-polyglot-ffi generate src/module.mli -v
+polyglot-ffi generate -v
+```
+
+Without a `polyglot.toml`, `generate` needs a source file, writes to `generated/` and generates Python.
+
+### Overwriting files
+
+`generate` replaces files it generated earlier. It refuses to overwrite a file that it did not generate (one that does not start with the `Generated by polyglot-ffi` comment), and writes nothing in that case. Use `--force` to overwrite anyway:
+
+```bash
+polyglot-ffi generate --force
 ```
 
 ## Configuration Patterns
@@ -255,13 +201,15 @@ name = "simple-lib"
 language = "ocaml"
 files = ["api.mli"]
 
-[targets.python]
-enabled = true
+[[targets]]
+language = "python"
 ```
 
-### Using OCaml Standard Libraries
+`src/api.mli` is generated into `generated/`.
 
-If your OCaml code uses standard libraries like `Str`, `Unix`, or `Thread`, you need to specify them:
+### Using OCaml Libraries
+
+If your OCaml code uses libraries such as `Str`, `Unix` or Zarith, list them:
 
 ```toml
 [project]
@@ -270,22 +218,15 @@ name = "text-processor"
 [source]
 language = "ocaml"
 files = ["text_utils.mli"]
-libraries = ["str"]  # For Str module (regex, string operations)
+libraries = ["str"]  # For the Str module
 
-[targets.python]
-enabled = true
+[[targets]]
+language = "python"
 ```
 
-**Common OCaml Libraries:**
-- `str` - Regular expressions and advanced string operations
-- `unix` - Unix system calls (files, processes, networking)
-- `threads` - Multi-threading support
+The names are the ones `ocamlfind` knows (`ocamlfind list` shows them). OCaml links the shared library itself, so the C libraries a package needs come from the package. There is nothing else to configure.
 
-**Why specify libraries?**
-When you use OCaml standard libraries, the generated bindings need to link against both the OCaml library and its corresponding C library. Polyglot FFI automatically handles this by:
-1. Adding the library to the Dune configuration
-2. Including the correct C linker flags (e.g., `-lcamlstr` for `str`)
-3. Ensuring the shared library links properly
+`threads.posix` is always linked, because the generated code supports calls from several Python threads.
 
 ### Multi-Module Project
 
@@ -293,51 +234,18 @@ When you use OCaml standard libraries, the generated bindings need to link again
 [project]
 name = "complex-lib"
 
-[bindings]
-source_dir = "src"
-auto_discover = true  # Find all .mli files
+[source]
+language = "ocaml"
+dir = "src"
+files = ["*.mli"]
+exclude = ["internal.mli"]
 
-[targets.python]
-enabled = true
-module_prefix = "complex"
+[[targets]]
+language = "python"
+output_dir = "generated"
 ```
 
-### Development vs Production
-
-**Development (`polyglot.dev.toml`):**
-```toml
-[bindings]
-auto_discover = true
-
-[build]
-auto_build = true  # Rebuild on changes
-```
-
-**Production (`polyglot.toml`):**
-```toml
-[bindings]
-source_files = ["src/api.mli"]  # Explicit list
-auto_discover = false
-
-[build]
-auto_build = false
-```
-
-Use with: `polyglot-ffi generate --config polyglot.dev.toml`
-
-## Environment Variables
-
-Override configuration with environment variables:
-
-```bash
-# Override output directory
-export POLYGLOT_FFI_OUTPUT_DIR="custom-output"
-polyglot-ffi generate src/module.mli
-
-# Override module name
-export POLYGLOT_FFI_MODULE_NAME="custom_name"
-polyglot-ffi generate src/module.mli
-```
+Each module is generated into `generated/<module>/` and built there.
 
 ## Validation
 
@@ -349,40 +257,35 @@ polyglot-ffi check
 
 # Validate with dependency check
 polyglot-ffi check --check-deps
-
-# Show current configuration
-polyglot-ffi check --show-config
 ```
 
-## Default Configuration
+## Cleaning
 
-If no `polyglot.toml` exists, these defaults are used:
-
-```toml
-[project]
-name = "polyglot-project"
-version = "0.1.0"
-
-[bindings]
-source_dir = "src"
-output_dir = "generated"
-auto_discover = true
-
-[targets.python]
-enabled = true
-min_version = "3.8"
+```bash
+polyglot-ffi clean --dry-run   # show what would be removed
+polyglot-ffi clean             # remove generated files, after confirmation
+polyglot-ffi clean --all       # also remove build output
+polyglot-ffi clean --yes       # do not ask
 ```
+
+`clean` looks in the output directories of the configuration (in `generated/` if there is none) and removes only files that start with the `Generated by polyglot-ffi` comment. Your own files are never removed, whatever they are called. `--all` also removes what a build leaves next to the generated files (`_build`, `__pycache__`, the shared library, the opam file dune writes) and directories left empty.
+
+## Platforms
+
+Linux and macOS are supported. The generated build has not been tested on Windows.
 
 ## Troubleshooting
 
 ### Configuration Not Found
 
-```bash
-# Create default configuration
-polyglot-ffi init
+`generate` without a source file needs a `polyglot.toml` in the current directory:
 
-# Or specify config location
-polyglot-ffi generate --config path/to/polyglot.toml
+```bash
+# Create a project with a configuration
+polyglot-ffi init my-project
+
+# Or pass the file
+polyglot-ffi generate path/to/module.mli
 ```
 
 ### Invalid Configuration
@@ -392,24 +295,24 @@ polyglot-ffi generate --config path/to/polyglot.toml
 polyglot-ffi check
 
 # Common issues:
-# - Missing required fields (name)
+# - Missing required sections (project, source, targets)
+# - [targets] instead of [[targets]]
 # - Invalid TOML syntax
 # - Wrong type for field values
 ```
 
-### Module Name Conflicts
+### No generator for target
 
-If generated module names conflict with Python builtins:
+A target other than `python` is enabled. Set `enabled = false` for it.
 
-```toml
-[targets.python]
-module_prefix = "my"  # Generates my_crypto instead of crypto
-```
+### Multiple rules generated for a source file
+
+The build reads `<module>.ml` and `<module>.mli` from the source directory. If copies are also in the output directory (older versions asked for them to be copied there), remove the copies.
 
 ## See Also
 
 - [Quickstart Guide](quickstart.md) - Get started quickly
-- [Type Mapping](type-mapping.md) - Custom type mappings
+- [Type Mapping](type-mapping.md) - How OCaml types map to Python
 - [CLI Reference](quick_reference.md) - Command-line options
 - [API Configuration](api/config.md) - Configuration API
 

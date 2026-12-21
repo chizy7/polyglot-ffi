@@ -5,98 +5,80 @@ polyglot-ffi-init \- Initialize a new polyglot FFI project
 .B polyglot-ffi init
 [\fIoptions\fR] \fIproject-name\fR
 .SH DESCRIPTION
-Creates a new polyglot FFI project with the specified name and target
-languages. Generates a complete project structure including:
+Creates a directory called \fIproject-name\fR in the current directory, with:
 .IP \(bu 2
 Project configuration file (polyglot.toml)
 .IP \(bu 2
-Source directories for OCaml interface files
-.IP \(bu 2
-Example interface file (.mli)
+An example OCaml interface and implementation in src/
 .IP \(bu 2
 README with quickstart guide
 .IP \(bu 2
-Makefile for common tasks
+Makefile with generate, build, test and clean targets
+.IP \(bu 2
+\&.gitignore
+.PP
+The name, the languages and the template are checked before anything is
+created. If the command fails, no directory is left behind.
 .SH OPTIONS
 .TP
 .B project-name
-Name of the project to create (required)
+Name of the project, which is also the name of the directory. It is a name,
+not a path. It may contain letters, digits, hyphens and underscores and has to
+start with a letter. The OCaml module is named after it, with hyphens replaced
+by underscores: \fBmy-lib\fR gives src/my_lib.mli.
 .TP
-.B \-l, \-\-lang LANGUAGE
-Target language(s) for bindings. Can be specified multiple times.
-Supported: python, rust, go. Default: python
+.B \-\-lang LANGUAGE
+Target language. Only languages that can be generated are accepted:
+python (the default).
 .TP
-.B \-o, \-\-output PATH
-Output directory for the project. Default: ./project-name
+.B \-\-template NAME
+Project template. Only \fBlibrary\fR (the default) exists.
 .TP
-.B \-\-no-examples
-Skip creating example files
-.TP
-.B \-f, \-\-force
-Overwrite existing directory if it exists
+.B \-\-interactive
+Ask for the project name
 .TP
 .B \-v, \-\-verbose
-Enable verbose output showing detailed initialization progress
+Enable verbose output
 .TP
-.B \-h, \-\-help
+.B \-\-help
 Show help message and exit
 .SH PROJECT STRUCTURE
-The init command creates the following structure:
 .EX
-project-name/
+my-lib/
 ├── polyglot.toml          # Configuration file
 ├── README.md              # Project documentation
-├── Makefile               # Build automation
-├── src/
-│   └── example.mli        # Example OCaml interface
-└── lib/
-    └── example.ml         # Example OCaml implementation
+├── Makefile               # make generate / build / test / clean
+├── .gitignore
+└── src/
+    ├── my_lib.mli         # Example OCaml interface
+    └── my_lib.ml          # Example OCaml implementation
 .EE
 .SH EXAMPLES
 .TP
-Create a Python project:
+Create a project and build it:
 .EX
-$ polyglot-ffi init my-crypto --lang python
+$ polyglot-ffi init my-lib
+$ cd my-lib
+$ make test
 .EE
 .TP
-Create a multi-language project:
+Be asked for the name:
 .EX
-$ polyglot-ffi init my-lib --lang python --lang rust
+$ polyglot-ffi init --interactive
 .EE
-.TP
-Create project in a specific directory:
-.EX
-$ polyglot-ffi init crypto --output ~/projects/crypto-bindings
-.EE
-.TP
-Overwrite existing directory:
-.EX
-$ polyglot-ffi init my-project --force
-.EE
-.SH FILES
-.TP
-.B polyglot.toml
-Generated configuration file containing project metadata and bindings settings
-.TP
-.B src/example.mli
-Example OCaml interface file demonstrating supported types
-.TP
-.B lib/example.ml
-Example OCaml implementation
 .SH EXIT STATUS
 .TP
 .B 0
 Success - project created
 .TP
 .B 1
-Error - directory already exists (use --force to overwrite)
-.TP
-.B 2
-Configuration error
+Error: the directory already exists, the name is not valid, or the language or
+template is not supported
 .SH SEE ALSO
 .BR polyglot-ffi (1),
 .BR polyglot-ffi-generate (1),
 .BR polyglot-ffi-config (5)
 .SH NOTES
-After running init, edit the generated .mli file with your actual functions,
-then run \fBpolyglot-ffi generate\fR to create bindings.
+After running init, edit the .mli and .ml files in src/, then run
+\fBpolyglot-ffi generate\fR (or \fBmake build\fR) to create and build the
+bindings. The build reads the sources from src/; they are not copied.

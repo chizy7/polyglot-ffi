@@ -22,20 +22,22 @@ exclude = ["internal.mli"]
 
 [[targets]]
 language = "python"
+# With several source files, each module is written to its own directory:
+# generated/python/crypto/ and generated/python/hash/
 output_dir = "generated/python"
 enabled = true
 
 [[targets]]
 language = "rust"
 output_dir = "generated/rust"
-enabled = false  # Disabled for now
+enabled = false  # No Rust generator yet: enabling it makes `generate` fail
 
 [build]
-auto_build = false
-# build_command = "dune build"  # Custom build command
+auto_build = false  # true: build after `polyglot-ffi generate`
+# build_command = "make build"  # Default: `dune build` in each output directory
 
-# Custom type mappings (optional)
-# Override default type mappings for specific types
+# Custom type mappings. Accepted, but NOT USED YET: the type mappings are
+# built in, and `polyglot-ffi check` reports this section as having no effect.
 [type_mappings]
 
 [type_mappings.binary_data]

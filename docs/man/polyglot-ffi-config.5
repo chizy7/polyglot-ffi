@@ -6,72 +6,75 @@ polyglot.toml \- Polyglot FFI configuration file format
 .SH DESCRIPTION
 The
 .B polyglot.toml
-file configures a polyglot FFI project. It is written in TOML format and
-contains project metadata, bindings configuration, and target language settings.
+file configures a polyglot FFI project. It is written in TOML format and says
+which interface files to read and where to write the bindings.
 .SH FILE LOCATION
-The configuration file is typically located at the root of the project:
+The commands read \fBpolyglot.toml\fR in the directory they are run in, which
+is the root of the project:
 .EX
 project-root/
 └── polyglot.toml
 .EE
-.PP
-Alternative locations can be specified using the --config option or the
-POLYGLOT_FFI_CONFIG environment variable.
 .SH FILE FORMAT
 .SS [project] Section
-Project metadata and global settings.
+Project metadata.
 .TP
 .B name = "string"
 Project name (required)
 .TP
 .B version = "string"
-Project version (semantic versioning recommended)
+Project version. Default: "0.1.0"
 .TP
 .B description = "string"
 Brief project description
 .TP
 .B authors = ["string"]
 List of project authors
-.SS [bindings] Section
-Bindings generation configuration.
+.SS [source] Section
+What to generate bindings from.
 .TP
-.B source_dir = "path"
-Directory containing source .mli files. Default: "src"
+.B language = "ocaml"
+Source language (required). Only "ocaml" is supported.
+.TP
+.B dir = "path"
+Directory containing the source files. Default: "src"
+.TP
+.B files = ["name"]
+Interface files (.mli) to process, relative to \fBdir\fR. An entry may be a
+glob pattern such as "*.mli". Every file listed is generated. Each needs its
+implementation (.ml) next to it.
+.TP
+.B exclude = ["pattern"]
+Files to leave out, by name or pattern
+.TP
+.B libraries = ["name"]
+OCaml libraries the code uses, by their findlib name, such as "str" or
+"unix". Their C libraries are linked automatically.
+.SS [[targets]] Sections
+One per target language; at least one is required. Note the double brackets.
+.TP
+.B language = "python"
+Target language (required). Only "python" can be generated. "rust" and "c"
+are accepted but have to stay disabled.
 .TP
 .B output_dir = "path"
-Directory for generated bindings. Default: "generated"
-.TP
-.B source_files = ["path"]
-List of .mli files to process. Glob patterns supported.
-.TP
-.B auto_discover = boolean
-Automatically discover .mli files in source_dir. Default: true
-.SS [targets.LANGUAGE] Sections
-Per-target-language configuration. Replace LANGUAGE with python, rust, or go.
+Directory for the generated bindings. Default: "generated". It has to be
+inside the project. With several source files, each module is written to a
+directory of its own below it.
 .TP
 .B enabled = boolean
-Enable/disable this target. Default: true
+Whether the target is generated. Default: true
+.SS [build] Section
 .TP
-.B output_dir = "path"
-Language-specific output directory (overrides global output_dir)
+.B auto_build = boolean
+Build after \fBpolyglot-ffi generate\fR. Default: false
 .TP
-.B module_prefix = "string"
-Prefix for generated module names
-.TP
-.B type_hints = boolean
-Generate type hints (Python only). Default: true
-.TP
-.B generate_tests = boolean
-Generate test stubs. Default: false
-.SS [types] Section
-Custom type mappings (optional).
-.EX
-[types.custom_type_name]
-ocaml = "ocaml_type"
-python = "PythonType"
-rust = "RustType"
-c = "c_type_t"
-.EE
+.B build_command = "string"
+Command to build with, run by the shell in the project directory. Default:
+"dune build" in each output directory
+.SS Other sections
+\fB[type_mappings]\fR is accepted and has no effect. Unknown sections are
+ignored.
 .SH EXAMPLE
 .EX
 [project]
@@ -80,95 +83,38 @@ version = "0.1.0"
 description = "FFI bindings for crypto library"
 authors = ["Jane Developer <jane@example.com>"]
 
-[bindings]
-source_dir = "src"
+[source]
+language = "ocaml"
+dir = "src"
+files = ["crypto.mli", "hash.mli"]
+libraries = ["str"]
+
+[[targets]]
+language = "python"
 output_dir = "generated"
-source_files = ["src/crypto.mli", "src/hash.mli"]
-auto_discover = false
-
-[targets.python]
 enabled = true
-output_dir = "generated/python"
-type_hints = true
-module_prefix = "crypto"
 
-[targets.rust]
-enabled = true
-output_dir = "generated/rust"
-
-[types.binary_data]
-ocaml = "bytes"
-python = "bytes"
-rust = "Vec<u8>"
-c = "uint8_t*"
+[build]
+auto_build = false
 .EE
 .SH VALIDATION
-Configuration is validated when:
+\fBpolyglot-ffi check\fR validates the file and reports:
 .IP \(bu 2
-Running \fBpolyglot-ffi check\fR
+TOML syntax errors and missing required fields
 .IP \(bu 2
-Starting any generation command
+Source files and directories that do not exist
 .IP \(bu 2
-Using \fBpolyglot-ffi watch\fR
+Enabled targets that have no generator
+.IP \(bu 2
+Settings that have no effect
 .PP
-Validation checks:
-.IP \(bu 2
-TOML syntax is correct
-.IP \(bu 2
-Required fields are present
-.IP \(bu 2
-Source files exist
-.IP \(bu 2
-Output directories are writable
-.IP \(bu 2
-Type mappings are complete
-.SH ENVIRONMENT
-.TP
-.B POLYGLOT_FFI_CONFIG
-Override default config file location
-.EX
-export POLYGLOT_FFI_CONFIG=/path/to/custom.toml
-.EE
-.TP
-.B POLYGLOT_FFI_OUTPUT
-Override output directory
-.EX
-export POLYGLOT_FFI_OUTPUT=/tmp/bindings
-.EE
+The other commands stop with an error if the file is invalid.
 .SH FILES
 .TP
 .B polyglot.toml
-Default configuration file location
-.TP
-.B .polyglot/
-Directory for cached data and metadata
-.SH NOTES
-.SS Best Practices
-.IP \(bu 2
-Keep configuration under version control
-.IP \(bu 2
-Use semantic versioning for project.version
-.IP \(bu 2
-Enable auto_discover for simple projects
-.IP \(bu 2
-Explicitly list source_files for complex projects
-.IP \(bu 2
-Use custom type mappings sparingly
-.SS Common Patterns
-.IP \(bu 2
-Multiple source files: Use source_files array or auto_discover
-.IP \(bu 2
-Multiple targets: Enable multiple [targets.LANG] sections
-.IP \(bu 2
-Custom output structure: Set per-target output_dir
-.IP \(bu 2
-Type extensions: Define custom types in [types] section
+The configuration file, in the project root
 .SH SEE ALSO
 .BR polyglot-ffi (1),
 .BR polyglot-ffi-init (1),
-.BR polyglot-ffi-check (1),
-.BR toml (5)
-.SH STANDARDS
-Configuration uses TOML v1.0.0 specification.
-.br
-See https://toml.io for TOML documentation.
+.BR polyglot-ffi-generate (1),
+.BR polyglot-ffi-check (1)
