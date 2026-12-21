@@ -269,14 +269,14 @@ def watch_files(
         regenerator = Regenerator(Path.cwd(), [Path(p) for p in paths], build, verbose)
     except PolyglotFFIError as e:
         console.print(e.format_rich())
-        return
+        raise SystemExit(1) from None
 
     if not regenerator.watched_files and not regenerator.directories:
         console.print("[yellow]No files to watch[/yellow]")
         console.print("Either:")
         console.print("  1. Create a polyglot.toml configuration")
         console.print("  2. Provide paths: polyglot-ffi watch src/*.mli")
-        return
+        raise SystemExit(1)
 
     # Statistics
     stats: dict[str, Any] = {
@@ -292,7 +292,7 @@ def watch_files(
         stats["last_change"] = time.strftime("%H:%M:%S")
         stats["last_file"] = str(file_path.name)
 
-        console.print(f"\n[yellow]Change detected:[/yellow] {file_path.name}")
+        console.print(f"\n[yellow]Change detected:[/yellow] {escape(file_path.name)}")
         console.print("[dim]Regenerating bindings...[/dim]")
 
         try:
@@ -356,9 +356,9 @@ def watch_files(
     console.print("\n[bold green]Watch mode started[/bold green]")
     console.print(f"Watching {len(regenerator.watched_files)} file(s):\n")
     for file in sorted(regenerator.watched_files):
-        console.print(f"  [cyan]→[/cyan] {file}")
+        console.print(f"  [cyan]→[/cyan] {escape(str(file))}")
     for directory in sorted(regenerator.directories):
-        console.print(f"  [cyan]→[/cyan] {directory}/**/*.mli")
+        console.print(f"  [cyan]→[/cyan] {escape(str(directory))}/**/*.mli")
 
     console.print("\n[dim]Press Ctrl+C to stop[/dim]\n")
 

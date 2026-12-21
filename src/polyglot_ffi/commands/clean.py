@@ -33,7 +33,13 @@ GENERATED_PATTERNS = [
 # What a build leaves in an output directory, removed by --all:
 # directories by name, and files by pattern
 BUILD_DIRECTORIES = ["_build", "__pycache__"]
-BUILD_FILE_PATTERNS = ["lib*.so", "lib*.dylib", "lib*.dll", "*_bindings.opam"]
+# ("{module}" is the name of bindings generated or built in that directory)
+BUILD_FILE_PATTERNS = [
+    "lib{module}.so",
+    "lib{module}.dylib",
+    "lib{module}.dll",
+    "{module}_bindings.opam",
+]
 
 
 def check_output_dir(output_dir: Path, project_dir: Path) -> None:
@@ -96,6 +102,31 @@ def _built_from_generated(directory: Path) -> bool:
     return copies.is_dir() and any(_is_generated(entry) for entry in copies.iterdir())
 
 
+def _built_names(directory: Path) -> set[str]:
+    """
+    The names of the build products of the bindings in a directory.
+
+    They follow from the modules generated there, or, once those files are
+    gone, from the copies dune keeps in _build/default. A shared library or
+    opam file of any other name is not ours.
+    """
+    modules: set[str] = set()
+    for folder in (directory, directory / "_build" / "default"):
+        if not folder.is_dir():
+            continue
+        for entry in folder.iterdir():
+            for suffix in ("_stubs.c", "_stubs.h", "_py.py"):
+                if entry.name.endswith(suffix) and _is_generated(entry):
+                    modules.add(entry.name[: -len(suffix)])
+    names: set[str] = set()
+    for module in modules:
+        for pattern in BUILD_FILE_PATTERNS:
+            names.add(pattern.format(module=module))
+            # the dune package name starts with a lowercase letter
+            names.add(pattern.format(module=module[0].lower() + module[1:]))
+    return names
+
+
 def find_generated_files(output_dirs: list[Path], all_files: bool = False) -> set[Path]:
     """
     Find the files to clean in output directories.
@@ -130,12 +161,13 @@ def find_generated_files(output_dirs: list[Path], all_files: bool = False) -> se
             for directory in [output_dir, *(e for e in entries if e.is_dir())]:
                 if directory not in ours and _built_from_generated(directory):
                     ours.add(directory)
+            built = {directory: _built_names(directory) for directory in ours}
             for entry in entries:
                 if entry.parent not in ours:
                     continue
                 if entry.is_dir() and entry.name in BUILD_DIRECTORIES:
                     files_to_clean.add(entry)
-                elif entry.is_file() and any(entry.match(p) for p in BUILD_FILE_PATTERNS):
+                elif entry.is_file() and entry.name in built[entry.parent]:
                     files_to_clean.add(entry)
 
     return files_to_clean

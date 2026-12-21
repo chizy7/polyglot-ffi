@@ -32,6 +32,8 @@ Parse source language files into intermediate representation.
 
 **Example:**
 ```python
+from pathlib import Path
+
 from polyglot_ffi.parsers.ocaml import parse_mli_file
 
 module = parse_mli_file(Path("crypto.mli"))
@@ -60,7 +62,7 @@ from polyglot_ffi.ir.types import IRFunction, IRParameter, STRING
 
 func = IRFunction(
     name="encrypt",
-    parameters=[IRParameter(name="data", type=STRING)],
+    params=[IRParameter(name="data", type=STRING)],
     return_type=STRING
 )
 ```
@@ -132,10 +134,12 @@ Load and validate project configuration.
 
 **Example:**
 ```python
+from pathlib import Path
+
 from polyglot_ffi.core.config import load_config
 
-config = load_config()
-print(f"Project: {config.name}")
+config = load_config(Path("polyglot.toml"))
+print(f"Project: {config.project.name}")
 for target in config.targets:
     if target.enabled:
         print(f"  Target: {target.language}")
@@ -271,11 +275,11 @@ code = PythonGenerator().generate(module, "api")
 All components provide rich error messages:
 
 ```python
+from polyglot_ffi.type_system.registry import TypeMappingError
 from polyglot_ffi.utils.errors import (
     ParseError,
     GenerationError,
     ConfigurationError,
-    TypeMappingError
 )
 
 try:
@@ -321,7 +325,7 @@ class GoGenerator:
         for func in module.functions:
             # Generate Go function wrapper
             go_params = []
-            for param in func.parameters:
+            for param in func.params:
                 go_type = self._map_type(param.type, registry)
                 go_params.append(f"{param.name} {go_type}")
 

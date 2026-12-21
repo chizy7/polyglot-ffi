@@ -801,9 +801,11 @@ val g : u -> u
             "f(input:int) -> int"
         ]
 
-    def test_type_extension_is_an_error(self):
-        with pytest.raises(ParseError, match="Invalid type definition: type t \\+= A"):
-            parse("type t += A\n")
+    def test_type_extension_is_skipped_with_a_warning(self):
+        module = parse("type t = ..\ntype t += A | B of int\nval f : t -> int\n")
+
+        assert module.warnings == ["line 2: an extension of a type ('+=') is skipped"]
+        assert [f.name for f in module.functions] == ["f"]
 
     def test_invalid_declaration_is_still_an_error(self):
         with pytest.raises(ParseError, match="Invalid function signature: val Bad : int"):

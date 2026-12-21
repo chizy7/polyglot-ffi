@@ -140,7 +140,7 @@ def load_config(config_path: Path) -> PolyglotConfig:
         if "Expected ']'" in error_msg:
             suggestions.append("Table names must be enclosed in square brackets")
             suggestions.append("Check that all opening brackets have matching closing brackets")
-            suggestions.append("Example: \\[project] or \\[\\[targets]]")
+            suggestions.append("Example: [project] or [[targets]]")
         elif "Expected '\"'" in error_msg or "quote" in error_msg.lower():
             suggestions.append('String values must be quoted: name = "value"')
             suggestions.append("Use single quotes for literal strings: path = 'C:\\Windows'")
@@ -247,18 +247,26 @@ def validate_config(config: PolyglotConfig) -> list[str]:
     """
     warnings = []
 
-    # Check if source files exist. Entries may be glob patterns, which are
-    # allowed to match nothing yet.
+    # Check if source files exist. An entry may be a glob pattern; one that
+    # matches nothing is fine as long as something else names a source.
     source_dir = Path(config.source.dir or "src")
     if config.source.dir and not source_dir.exists():
         warnings.append(f"Source directory does not exist: {source_dir}")
 
+    if not config.source.files:
+        warnings.append("No source files are listed in 'files'; generate needs at least one")
+
+    patterns = [entry for entry in config.source.files if any(char in entry for char in "*?[")]
     for source_file in config.source.files:
-        if any(char in source_file for char in "*?["):
+        if source_file in patterns:
             continue
         file_path = source_dir / source_file
         if not file_path.exists():
             warnings.append(f"Source file not found: {file_path}")
+
+    if patterns and len(patterns) == len(config.source.files) and source_dir.exists():
+        if not any(match for pattern in patterns for match in source_dir.glob(pattern)):
+            warnings.append(f"No file matches {', '.join(patterns)} in {source_dir}")
 
     # Check for duplicate target languages
     target_langs = [t.language for t in config.targets if t.enabled]

@@ -329,8 +329,8 @@ class TestErrorsAndThreads:
         stubs = CStubGenerator().generate_stubs(module_returning(INT), "test")
 
         startup = stubs[stubs.index("static void pg_startup(void)") :]
-        startup = startup[: startup.index("}\n") + 1]
-        assert startup.index("caml_startup(argv);") < startup.index(
+        startup = startup[: startup.index("\n}\n") + 2]
+        assert startup.index("caml_startup_exn(argv);") < startup.index(
             "caml_release_runtime_system();"
         )
         assert "caml_c_thread_register();" in stubs

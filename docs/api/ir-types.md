@@ -159,7 +159,7 @@ from polyglot_ffi.ir.types import IRFunction, IRParameter, STRING
 
 encrypt_func = IRFunction(
     name="encrypt",
-    parameters=[
+    params=[
         IRParameter(name="input", type=STRING)
     ],
     return_type=STRING,
@@ -172,7 +172,7 @@ encrypt_func = IRFunction(
 ```python
 add_func = IRFunction(
     name="add",
-    parameters=[
+    params=[
         IRParameter(name="x", type=INT),
         IRParameter(name="y", type=INT)
     ],
@@ -185,7 +185,7 @@ add_func = IRFunction(
 ```python
 get_version = IRFunction(
     name="get_version",
-    parameters=[],
+    params=[],
     return_type=STRING
 )
 ```
@@ -197,7 +197,7 @@ from polyglot_ffi.ir.types import ir_option, ir_list
 
 find_func = IRFunction(
     name="find",
-    parameters=[
+    params=[
         IRParameter(name="query", type=STRING)
     ],
     return_type=ir_option(STRING),
@@ -206,7 +206,7 @@ find_func = IRFunction(
 
 map_func = IRFunction(
     name="map",
-    parameters=[
+    params=[
         IRParameter(name="items", type=ir_list(STRING))
     ],
     return_type=ir_list(INT)
@@ -223,22 +223,20 @@ module = IRModule(
     functions=[
         IRFunction(
             name="encrypt",
-            parameters=[IRParameter(name="data", type=STRING)],
+            params=[IRParameter(name="data", type=STRING)],
             return_type=STRING
         ),
         IRFunction(
             name="decrypt",
-            parameters=[IRParameter(name="data", type=STRING)],
+            params=[IRParameter(name="data", type=STRING)],
             return_type=STRING
         )
     ],
     type_definitions=[
         IRTypeDefinition(
             name="cipher",
-            definition=IRType(kind=TypeKind.VARIANT, name="cipher", fields={
-                "AES": UNIT,
-                "DES": UNIT
-            })
+            kind=TypeKind.VARIANT,
+            variants={"AES": None, "DES": None},
         )
     ],
     doc="Cryptography functions"
@@ -278,7 +276,7 @@ str(ir_tuple(STRING, INT))  # "(string, int)"
 
 func = IRFunction(
     name="encrypt",
-    parameters=[IRParameter(name="data", type=STRING)],
+    params=[IRParameter(name="data", type=STRING)],
     return_type=STRING
 )
 str(func)  # "encrypt(data: string) -> string"
@@ -325,7 +323,7 @@ api_module = IRModule(
         # Simple function
         IRFunction(
             name="get_version",
-            parameters=[],
+            params=[],
             return_type=STRING,
             doc="Get API version"
         ),
@@ -333,7 +331,7 @@ api_module = IRModule(
         # Function with optional return
         IRFunction(
             name="find_user",
-            parameters=[IRParameter(name="id", type=INT)],
+            params=[IRParameter(name="id", type=INT)],
             return_type=ir_option(STRING),
             doc="Find user by ID, returns None if not found"
         ),
@@ -341,7 +339,7 @@ api_module = IRModule(
         # Function with list parameters
         IRFunction(
             name="filter_active",
-            parameters=[IRParameter(name="users", type=ir_list(STRING))],
+            params=[IRParameter(name="users", type=ir_list(STRING))],
             return_type=ir_list(STRING),
             doc="Filter active users"
         ),
@@ -349,7 +347,7 @@ api_module = IRModule(
         # Function with tuple
         IRFunction(
             name="split_name",
-            parameters=[IRParameter(name="full_name", type=STRING)],
+            params=[IRParameter(name="full_name", type=STRING)],
             return_type=ir_tuple(STRING, STRING),
             doc="Split full name into (first, last)"
         )
@@ -362,7 +360,7 @@ print(f"Module: {api_module.name}")
 print(f"Functions: {len(api_module.functions)}")
 
 for func in api_module.functions:
-    print(f"  {func.name}: {func.signature}")
+    print(f"  {func}")
 ```
 
 ## See Also

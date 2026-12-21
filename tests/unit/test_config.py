@@ -183,6 +183,61 @@ output_dir = "out"
         # Should have warning about missing source directory
         assert any("Source directory does not exist" in w for w in warnings)
 
+    @pytest.mark.parametrize(
+        ("files", "expected"),
+        [
+            ("[]", "No source files are listed"),
+            ('["*.mli"]', "No file matches *.mli"),
+        ],
+    )
+    def test_nothing_to_generate_is_a_warning(self, tmp_path, monkeypatch, files, expected):
+        """check must not report success when generate would have nothing to do."""
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "src").mkdir()
+        config_file = tmp_path / "polyglot.toml"
+        config_file.write_text(
+            f"""
+[project]
+name = "test"
+
+[source]
+language = "ocaml"
+dir = "src"
+files = {files}
+
+[[targets]]
+language = "python"
+""",
+            encoding="utf-8",
+        )
+
+        warnings = validate_config(load_config(config_file))
+
+        assert any(expected in w for w in warnings)
+
+    def test_pattern_with_a_match_is_not_a_warning(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        (tmp_path / "src").mkdir()
+        (tmp_path / "src" / "a.mli").write_text("val f : int -> int\n", encoding="utf-8")
+        config_file = tmp_path / "polyglot.toml"
+        config_file.write_text(
+            """
+[project]
+name = "test"
+
+[source]
+language = "ocaml"
+dir = "src"
+files = ["*.mli"]
+
+[[targets]]
+language = "python"
+""",
+            encoding="utf-8",
+        )
+
+        assert validate_config(load_config(config_file)) == []
+
 
 class TestConfigEdgeCases:
     """Test edge cases in config parsing."""

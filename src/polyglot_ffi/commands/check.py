@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from polyglot_ffi.core.config import load_config, validate_config
@@ -116,9 +117,8 @@ def display_check_results(results: dict[str, Any]) -> None:
 
         config = results.get("config")
         if config:
-            console.print(
-                f"\n[bold]Project:[/bold] {config.project.name} v{config.project.version}"
-            )
+            project = f"{config.project.name} v{config.project.version}"
+            console.print(f"\n[bold]Project:[/bold] {escape(project)}")
             console.print(
                 f"[bold]Source:[/bold] {config.source.language} ({len(config.source.files)} file(s))"  # noqa: E501
             )
@@ -133,7 +133,7 @@ def display_check_results(results: dict[str, Any]) -> None:
 
                 for target in config.targets:
                     status = "[green]enabled[/green]" if target.enabled else "[dim]disabled[/dim]"
-                    table.add_row(target.language, target.output_dir, status)
+                    table.add_row(target.language, escape(target.output_dir), status)
 
                 console.print(table)
 
@@ -157,13 +157,13 @@ def display_check_results(results: dict[str, Any]) -> None:
     if results["warnings"]:
         console.print("\n[bold yellow]Warnings:[/bold yellow]")
         for warning in results["warnings"]:
-            console.print(f"  [yellow]⚠[/yellow] {warning}")
+            console.print(f"  [yellow]⚠[/yellow] {escape(warning)}")
 
     # Errors
     if results["errors"]:
         console.print("\n[bold red]Errors:[/bold red]")
         for error in results["errors"]:
-            console.print(f"  [red]✗[/red] {error}")
+            console.print(f"  [red]✗[/red] {escape(error)}")
 
     # Summary
     console.print()

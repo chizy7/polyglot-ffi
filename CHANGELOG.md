@@ -81,6 +81,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Types that cannot be marshaled (type variables, unknown primitives) stop `generate` with an error naming the function, before any file is written
 - Parse tuple elements before applying OCaml `list` and `option` to the correct group. Report unsupported higher-order types without splitting their inner arrows; balanced parentheses are no longer reported as unbalanced, and very deeply nested types report a parse error (#68).
 - `generate` reports invalid project configuration before starting and shows source parse errors with a single location, including a configuration that lists no source files (#72).
+- A function named like a value the generated OCaml uses (`val bool`, `val int`, `val returning`, `val ptr`) no longer breaks the build of every function declared after it
+- A capitalised module name (`init MyLib`, `MyLib.mli`) builds; the dune library is named `myLib_bindings`
+- Module names the generated library uses itself (`c`, `ctypes`, `type_description`, ...) and names with non-ASCII letters are refused with an explanation instead of failing in dune
+- Labels that are C keywords or OCaml runtime macros (`~typeof`, `~asm`, `~local_roots`) get a trailing underscore instead of producing C that does not compile
+- What OCaml prints is no longer lost: the Python wrapper flushes the OCaml channels and runs the OCaml `at_exit` functions when Python exits (new exported function `polyglot_flush`)
+- An exception raised while the OCaml module starts makes `import` raise `ImportError` instead of ending the Python process
+- Top-level `bool` and `float` arguments are checked like those inside lists and tuples: `f("false")`, `f(2)` for a `bool` and `f("1e3")` for a `float` are errors instead of being converted
+- The parser accepts `type t += ...` (skipped with a warning), injectivity annotations (`type !'a t`), a space after the `?` of an optional argument, the predefined types `in_channel`, `out_channel` and `floatarray` (opaque handles), and Latin-1 encoded files
+- Square brackets in error messages, paths and project names are printed as written. Before, a type error near `[` could end `generate` with a traceback, and a directory called `[x]` disappeared from the output
+- `check` warns when `files` is empty or its patterns match nothing, instead of reporting success for a project `generate` cannot process; `generate` names the pattern that matched nothing
+- `check --lang` now checks that language's tools (it implies `--check-deps`) and refuses an unknown language; before, it did nothing without `--check-deps`
+- `clean --all` removes only the shared library and opam file of the bindings generated there, not every `lib*.so` and `*_bindings.opam` in the output directory
+- `watch` exits with status 1 when there is nothing to watch or the configuration is invalid
+- `init --interactive NAME` offers `NAME` as the project name instead of ignoring it
+- An absolute path in `source.files` works, an empty entry is a configuration error, and an empty `output_dir` means the default for `clean` as it does for `generate`
+- A source file reached through a symbolic link no longer gets a warning that its implementation is missing
+- The fish completion script and the API reference examples match the current options and classes
 
 ## [0.5.2] - 2025-11-03
 

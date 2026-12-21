@@ -168,10 +168,10 @@ registry.get_mapping(bytes_type, "python")  # "bytes"
 
 ### Registering Type Converters
 
-For complex custom types, register a converter function:
+For a custom type (one that is not a primitive), register a converter function:
 
 ```python
-from polyglot_ffi.ir.types import IRType
+from polyglot_ffi.ir.types import IRType, TypeKind
 
 def convert_timestamp(ir_type: IRType) -> str:
     """Convert timestamp type to Python."""
@@ -180,27 +180,13 @@ def convert_timestamp(ir_type: IRType) -> str:
 registry.register_converter("timestamp", "python", convert_timestamp)
 
 # Use it
-timestamp = ir_primitive("timestamp")
+timestamp = IRType(kind=TypeKind.CUSTOM, name="timestamp")
 registry.get_mapping(timestamp, "python")  # "datetime.datetime"
 ```
 
 ### Custom Types in Configuration
 
-Users can define custom types in `polyglot.toml`:
-
-```toml
-[types.binary_data]
-ocaml = "bytes"
-python = "bytes"
-rust = "Vec<u8>"
-c = "uint8_t*"
-
-[types.timestamp]
-ocaml = "float"
-python = "datetime.datetime"
-rust = "SystemTime"
-c = "time_t"
-```
+Custom mappings can only be registered in Python, as above. `polyglot.toml` accepts a `[type_mappings]` section, but it has no effect yet; `polyglot-ffi check` says so.
 
 ## Type Validation
 
@@ -278,7 +264,7 @@ def generate_python_signature(func: IRFunction) -> str:
 
     # Map parameter types
     params = []
-    for param in func.parameters:
+    for param in func.params:
         py_type = registry.get_mapping(param.type, "python")
         params.append(f"{param.name}: {py_type}")
 

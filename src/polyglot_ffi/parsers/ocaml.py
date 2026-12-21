@@ -331,7 +331,7 @@ class OCamlParser:
     # Built-in types whose values are passed as opaque handles: those that take
     # arguments ("int array") and those that do not
     OPAQUE_CONSTRUCTORS = frozenset({"array", "ref", "result", "lazy_t"})
-    OPAQUE_BUILTINS = frozenset({"exn"})
+    OPAQUE_BUILTINS = frozenset({"exn", "in_channel", "out_channel", "floatarray"})
 
     # Pre-compiled regex patterns for performance
     OPTION_PATTERN = re.compile(r"(.+?)\s+option$", re.DOTALL)
@@ -352,11 +352,11 @@ class OCamlParser:
     BLOCK_KEYWORDS = frozenset({"sig", "struct", "object"})
     # "type name", "type 'a name", "type ('a, 'b) name", optionally "= body"
     TYPE_HEADER_PATTERN = re.compile(
-        rf"^(?:nonrec\s+)?(?P<params>[+-]?'[\w']+|_|\([^()]*\))?\s*(?P<name>{LOWER_NAME})"
+        rf"^(?:nonrec\s+)?(?P<params>[+\-!]*'[\w']+|_|\([^()]*\))?\s*(?P<name>{LOWER_NAME})"
         r"\s*(?:=\s*(?P<body>.*))?$",
         re.DOTALL,
     )
-    LABEL_PATTERN = re.compile(rf"^(\??)({LOWER_NAME})\s*:\s*(.+)$", re.DOTALL)
+    LABEL_PATTERN = re.compile(rf"^(\??)\s*({LOWER_NAME})\s*:\s*(.+)$", re.DOTALL)
     OPERATOR_PATTERN = re.compile(r"^\(\s*([^()\s]+)\s*\)\s*:")
 
     def __init__(self, content: str, filename: str = "<unknown>"):
@@ -391,7 +391,15 @@ class OCamlParser:
 
         # Types first: every declared name, then the definitions (aliases must
         # be known before signatures are resolved)
-        type_items = [item for item in items if item.kind == "type"]
+        type_items = []
+        for item in items:
+            if item.kind != "type":
+                continue
+            if re.match(r"[^=]*\+=", item.text):
+                # "type t += A": constructors added to an extensible type
+                self._warn(item.line, "an extension of a type ('+=') is skipped")
+                continue
+            type_items.append(item)
         headers = [(self._parse_type_header(item.text, item.line), item) for item in type_items]
         self._declared_types = {header[0] for header, _ in headers}
         type_definitions = []
@@ -958,7 +966,12 @@ class OCamlParser:
     @classmethod
     def parse_file(cls, path: Path) -> IRModule:
         """Parse a .mli file."""
-        content = path.read_text()
+        data = path.read_bytes()
+        try:
+            content = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            # OCaml sources may be in Latin-1; only comments and strings can differ
+            content = data.decode("latin-1")
         parser = cls(content, str(path))
         return parser.parse()
 

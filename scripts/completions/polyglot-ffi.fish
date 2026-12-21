@@ -28,26 +28,29 @@ complete -c polyglot-ffi -l version -d 'Show version'
 complete -c polyglot-ffi -l help -d 'Show help message'
 
 # Init command options
-complete -c polyglot-ffi -n '__fish_seen_subcommand_from init' -l lang -d 'Target language' -a 'python rust go'
-complete -c polyglot-ffi -n '__fish_seen_subcommand_from init' -l template -d 'Project template' -a 'library cli'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from init' -l lang -d 'Target language' -x -a 'python'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from init' -l template -d 'Project template' -x -a 'library'
 complete -c polyglot-ffi -n '__fish_seen_subcommand_from init' -l interactive -d 'Interactive setup'
 
 # Generate command options
 complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -s o -l output -d 'Output directory' -r -F
-complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -s n -l name -d 'Module name'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -s n -l name -d 'Module name' -x
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -l target -d 'Target language' -x -a 'python'
 complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -l dry-run -d 'Show what would be generated'
-complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -s f -l force -d 'Overwrite existing files'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -l force -d 'Also overwrite files polyglot-ffi did not generate'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -l build -d 'Build the bindings after generating'
 
 # Check command options
-complete -c polyglot-ffi -n '__fish_seen_subcommand_from check' -l deps -d 'Check dependencies'
-complete -c polyglot-ffi -n '__fish_seen_subcommand_from check' -l lang -d 'Specific language' -a 'ocaml python rust'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from check' -l check-deps -d 'Check dependencies'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from check' -l lang -d 'Specific language' -x -a 'ocaml python rust'
 
 # Clean command options
-complete -c polyglot-ffi -n '__fish_seen_subcommand_from clean' -l all -d 'Remove all generated files'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from clean' -l all -d 'Also remove build output'
 complete -c polyglot-ffi -n '__fish_seen_subcommand_from clean' -l dry-run -d 'Show what would be removed'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from clean' -s y -l yes -d 'Delete without asking'
 
 # Watch command options
-complete -c polyglot-ffi -n '__fish_seen_subcommand_from watch' -l build -d 'Run build after regeneration'
+complete -c polyglot-ffi -n '__fish_seen_subcommand_from watch' -l build -d 'Build after regeneration'
 
 # File completions for .mli files
 complete -c polyglot-ffi -n '__fish_seen_subcommand_from generate' -a '(__fish_complete_suffix .mli)' -d 'OCaml interface file'

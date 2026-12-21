@@ -51,6 +51,20 @@ def _check_int(value, kind="int"):
     return value
 
 
+def _check_float(value):
+    """Reject values that are not numbers; an int is converted."""
+    if _isinstance(value, _bool) or not _isinstance(value, (_int, _float)):
+        raise TypeError(f"expected float, got {{_type(value).__name__}}")
+    return _float(value)
+
+
+def _check_bool(value):
+    """Reject values that are not bools."""
+    if not _isinstance(value, _bool):
+        raise TypeError(f"expected bool, got {{_type(value).__name__}}")
+    return value
+
+
 def _char_code(value):
     """The code of a one-character string, for an OCaml char (one byte)."""
     if not _isinstance(value, _str):
@@ -153,11 +167,9 @@ def _to_slot(desc, value, slot, keep):
     elif kind == "char":
         slot.i = _char_code(value)
     elif kind == "bool":
-        if not _isinstance(value, _bool):
-            raise TypeError(f"expected bool, got {{_type(value).__name__}}")
-        slot.i = 1 if value else 0
+        slot.i = 1 if _check_bool(value) else 0
     elif kind == "float":
-        slot.d = _float(value)
+        slot.d = _check_float(value)
     elif kind == "unit":
         slot.i = 0
     else:
@@ -411,6 +423,7 @@ class PythonGenerator:
             f"# {safe_name}_py.py",
             *(self._docstring(module.doc, "") if module.doc else []),
             "",
+            "import atexit",
             "import ctypes",
             "import struct",
             "import sys",
@@ -447,6 +460,10 @@ class PythonGenerator:
             "_lib.polyglot_init.argtypes = []",
             "_lib.polyglot_init.restype = None",
             "_lib.polyglot_init()",
+            "_lib.polyglot_flush.argtypes = []",
+            "_lib.polyglot_flush.restype = None",
+            "# Flush what OCaml printed, and run its at_exit functions, when Python exits",
+            "atexit.register(_lib.polyglot_flush)",
             "",
             "# Error reporting and handle release",
             "_lib.polyglot_take_error.argtypes = []",
@@ -462,6 +479,19 @@ class PythonGenerator:
             "",
         ]
         lines.extend(RUNTIME.strip("\n").split("\n"))
+        lines.extend(
+            [
+                "",
+                "",
+                "# An exception raised while the OCaml module was starting",
+                "try:",
+                "    _check_error()",
+                "except RuntimeError as _error:",
+                "    raise ImportError(",
+                f'        f"{safe_name}_py: the OCaml code failed to start: {{_error}}"',
+                "    ) from None",
+            ]
+        )
         lines.append("")
 
         # One class per named type, so that handles of different types cannot
@@ -586,9 +616,9 @@ class PythonGenerator:
             if ir_type.name == "char":
                 return f"_char_code({param.name})"
             if ir_type.name == "float":
-                return f"_float({param.name})"
+                return f"_check_float({param.name})"
             if ir_type.name == "bool":
-                return f"_bool({param.name})"
+                return f"_check_bool({param.name})"
         return f"_to_ptr({marshal.descriptor(ir_type)}, {param.name}, keep)"
 
     def _get_py_type(self, ir_type: IRType) -> str:

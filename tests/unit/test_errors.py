@@ -108,6 +108,28 @@ class TestPolyglotFFIError:
         assert "Check parentheses" in error_str
         assert "Review documentation" in error_str
 
+    def test_error_format_rich_escapes_markup(self):
+        """Text from the user (types, paths, code) must not be read as markup."""
+        from io import StringIO
+
+        from rich.console import Console
+
+        error = PolyglotFFIError(
+            "Unsupported type: '[/red]'",
+            context=ErrorContext(
+                file_path=Path("[bold]/a.mli"), line=1, code_snippet="val f : [/red] -> int"
+            ),
+            suggestions=["Remove [/x]"],
+        )
+        out = StringIO()
+        Console(file=out, width=200).print(error.format_rich())
+
+        text = out.getvalue()
+        assert "Unsupported type: '[/red]'" in text
+        assert "[bold]/a.mli" in text
+        assert "val f : [/red] -> int" in text
+        assert "Remove [/x]" in text
+
     def test_error_format_rich_basic(self):
         """Test rich formatting of basic error."""
         error = PolyglotFFIError("Something failed")

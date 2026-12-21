@@ -288,7 +288,9 @@ def prepare_bindings(
             f"'{source_path.stem}' is not a valid OCaml module name: the build expects "
             f"{source_name}.mli and {source_name}.ml in {source_path.parent}"
         )
-    implementation = source_path.with_name(f"{source_name}.ml")
+    # The build reads the sources from where the file really is, behind any link
+    located = source_path.resolve() if source_path.is_symlink() else source_path
+    implementation = located.with_name(f"{source_name}.ml")
     if sources_at and not implementation.exists():
         warnings.append(
             f"{implementation} not found: the build needs the implementation "
