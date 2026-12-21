@@ -79,6 +79,7 @@ template is not supported
 .BR polyglot-ffi-generate (1),
 .BR polyglot-ffi-config (5)
 .SH NOTES
-After running init, edit the .mli and .ml files in src/, then run
-\fBpolyglot-ffi generate\fR (or \fBmake build\fR) to create and build the
-bindings. The build reads the sources from src/; they are not copied.
+After running init, edit the .mli and .ml files in src/. \fBpolyglot-ffi
+generate\fR creates the bindings without building them; \fBmake build\fR
+(which runs \fBpolyglot-ffi generate \-\-build\fR) creates and builds them.
+The build reads the sources from src/; they are not copied.

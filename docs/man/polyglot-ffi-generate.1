@@ -55,6 +55,10 @@ Also overwrite files in the output directory that polyglot-ffi did not
 generate. Without it, such a file stops the command and nothing is written.
 Files generated earlier are always replaced.
 .TP
+.B \-\-build
+Build the bindings after generating them, as \fBauto_build\fR in the
+configuration does
+.TP
 .B \-v, \-\-verbose
 Enable verbose output showing detailed generation progress
 .TP
@@ -89,8 +93,11 @@ Dune project configuration
 With several interface files, each module gets its own directory below the
 output directory: generated/crypto/, generated/hash/.
 .PP
-If \fBauto_build\fR is set in the configuration, the bindings are built after
-they are generated.
+With \-\-build, or if \fBauto_build\fR is set in the configuration, the
+bindings are built after they are generated.
+.PP
+Every interface file is parsed and checked before the first file is written,
+so an error in one of them leaves the output directories as they were.
 .SH SUPPORTED TYPES
 .SS Primitive Types
 .IP \(bu 2
@@ -185,12 +192,10 @@ To build the generated bindings, you need:
 opam install dune ctypes ctypes-foreign
 .EE
 .PP
-.B Project Names with Hyphens
+.B Source File Names
 .br
-Project names with hyphens (e.g., my-crypto-lib) are automatically converted
-to underscores in generated code for compatibility with OCaml, C, and Python
-naming requirements. When copying source files to the generated directory for
-building, rename files to use underscores:
-.EX
-cp src/my-crypto-lib.ml generated/my_crypto_lib.ml
-.EE
+The build reads <name>.ml and <name>.mli from the directory of the interface
+file; do not copy them into the output directory. The file name has to be a
+valid OCaml module name: my_crypto_lib.mli, not my-crypto-lib.mli.
+\fBpolyglot-ffi init\fR names the files of a project called my-crypto-lib
+that way. The \-\-name option names the generated bindings, not the sources.

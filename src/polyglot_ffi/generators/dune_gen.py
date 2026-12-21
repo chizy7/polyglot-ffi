@@ -2,6 +2,8 @@
 Dune build system configuration generator.
 """
 
+import re
+
 from polyglot_ffi.utils.naming import sanitize_module_name
 
 
@@ -15,11 +17,20 @@ class DuneGenerator:
         """The ocamlfind -package list: the base packages and the user's, without repeats."""
         return ",".join(dict.fromkeys([*self.BASE_PACKAGES, *(ocaml_libraries or [])]))
 
+    @staticmethod
+    def _quote(path: str) -> str:
+        """A path as dune reads it: quoted, unless it is made of plain characters only."""
+        if re.fullmatch(r"[A-Za-z0-9_./+~@:-]+", path):
+            return path
+        escaped = path.replace("\\", "\\\\").replace('"', '\\"').replace("%{", "\\%{")
+        return f'"{escaped}"'
+
     def generate_dune(
         self,
         module_name: str,
         ocaml_libraries: list[str] | None = None,
         source_dir: str | None = None,
+        source_name: str | None = None,
     ) -> str:
         """Generate dune file for the bindings library.
 
@@ -29,8 +40,12 @@ class DuneGenerator:
             source_dir: Where <module>.ml and <module>.mli are, relative to the
                 directory of the dune file ("../src"). None if they are in
                 that directory.
+            source_name: Name of the OCaml source files without extension,
+                when it differs from the module name of the bindings
+                (`generate api.mli -n renamed`)
         """
         safe_name = sanitize_module_name(module_name)
+        unit = source_name or safe_name
 
         # Build libraries list
         libs = " ".join(dict.fromkeys(["ctypes", *(ocaml_libraries or [])]))
@@ -39,8 +54,8 @@ class DuneGenerator:
         if source_dir and source_dir != ".":
             sources = f"""
 ; The OCaml sources stay where they are; dune reads them from there
-(copy_files# {source_dir}/{safe_name}.ml)
-(copy_files# {source_dir}/{safe_name}.mli)
+(copy_files# {self._quote(f"{source_dir}/{unit}.ml")})
+(copy_files# {self._quote(f"{source_dir}/{unit}.mli")})
 """
         else:
             sources = ""
@@ -69,14 +84,14 @@ class DuneGenerator:
 ; the C libraries of every package listed come from the packages themselves.
 (rule
  (targets lib{safe_name}%{{ext_dll}})
- (deps {safe_name}.ml {safe_name}.mli {safe_name}_stubs.c {safe_name}_stubs.h)
+ (deps {unit}.ml {unit}.mli {safe_name}_stubs.c {safe_name}_stubs.h)
  (mode promote)
  (action
   (progn
-   (run ocamlfind ocamlopt -c -thread -package {packages} {safe_name}.mli)
+   (run ocamlfind ocamlopt -c -thread -package {packages} {unit}.mli)
    (run ocamlfind ocamlopt -thread -output-obj -o lib{safe_name}%{{ext_dll}}
     -package {packages} -linkpkg
-    {safe_name}.ml {safe_name}_stubs.c))))
+    {unit}.ml {safe_name}_stubs.c))))
 """
 
     def generate_dune_project(self, module_name: str) -> str:

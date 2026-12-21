@@ -34,7 +34,9 @@ enabled = false  # No Rust generator yet: enabling it makes `generate` fail
 
 [build]
 auto_build = false  # true: build after `polyglot-ffi generate`
-# build_command = "make build"  # Default: `dune build` in each output directory
+# Default: `dune build` in each output directory. A command given here must
+# only build; it must not run `polyglot-ffi generate` again.
+# build_command = "dune build --root generated/python/crypto"
 
 # Custom type mappings. Accepted, but NOT USED YET: the type mappings are
 # built in, and `polyglot-ffi check` reports this section as having no effect.

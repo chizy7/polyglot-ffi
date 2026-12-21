@@ -123,3 +123,32 @@ def test_wrapper_says_how_to_build_a_missing_library(tmp_path, monkeypatch, envi
         "ImportError: demo_py cannot load the OCaml library libdemo.so, which has not been "
         f"built. Build it by running `dune build` in {(project / 'generated').resolve()}."
     )
+
+
+def test_builds_with_a_renamed_module_from_a_directory_with_a_space(tmp_path, environment):
+    """`-n` names the bindings, not the OCaml sources; the source path is quoted for dune."""
+    sources = tmp_path / "ocaml sources"
+    sources.mkdir()
+    (sources / "api.mli").write_text("val add : int -> int -> int\n", encoding="utf-8")
+    (sources / "api.ml").write_text(
+        'let add x y = x + y\nlet () = Callback.register "add" add\n', encoding="utf-8"
+    )
+
+    generated = subprocess.run(
+        ["polyglot-ffi", "generate", "ocaml sources/api.mli", "-n", "renamed", "--build"],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+
+    assert generated.returncode == 0, generated.stdout + generated.stderr
+    call = subprocess.run(
+        [sys.executable, "-c", "import renamed_py as m; print(m.add(2, 3))"],
+        cwd=tmp_path / "generated",
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert call.stdout.strip() == "5", call.stderr

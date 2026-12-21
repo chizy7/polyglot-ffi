@@ -44,16 +44,16 @@ my-crypto-lib/
 ├── Makefile            # Convenience commands
 ├── .gitignore          # Git ignore rules
 └── src/
-    ├── my-crypto-lib.mli   # OCaml interface (edit this)
-    └── my-crypto-lib.ml    # OCaml implementation (edit this)
+    ├── my_crypto_lib.mli   # OCaml interface (edit this)
+    └── my_crypto_lib.ml    # OCaml implementation (edit this)
 ```
 
 ### Step 2: Define Your API
 
-Edit `src/my-crypto-lib.mli`:
+Edit `src/my_crypto_lib.mli`:
 
 ```ocaml
-(* my-crypto-lib.mli *)
+(* my_crypto_lib.mli *)
 
 val encrypt : string -> string
 (** Encrypt a string using Caesar cipher *)
@@ -68,7 +68,7 @@ val hash : string -> int
 ### Step 3: Generate Bindings
 
 ```bash
-polyglot-ffi generate src/my-crypto-lib.mli -o generated/ -n my_crypto
+polyglot-ffi generate
 ```
 
 Output:
@@ -78,21 +78,21 @@ Output:
 Generated files:
   ✓ generated/type_description.ml
   ✓ generated/function_description.ml
-  ✓ generated/my_crypto_stubs.c
-  ✓ generated/my_crypto_stubs.h
+  ✓ generated/my_crypto_lib_stubs.c
+  ✓ generated/my_crypto_lib_stubs.h
   ✓ generated/dune
   ✓ generated/dune-project
-  ✓ generated/my_crypto_py.py
+  ✓ generated/my_crypto_lib_py.py
 
 Generated 3 function(s)
 ```
 
 ### Step 4: Implement Your OCaml Functions
 
-Edit `src/my-crypto-lib.ml`:
+Edit `src/my_crypto_lib.ml`:
 
 ```ocaml
-(* my-crypto-lib.ml *)
+(* my_crypto_lib.ml *)
 
 let encrypt s =
   String.map (fun c ->
@@ -155,7 +155,7 @@ See [Configuration Guide](configuration.md#using-ocaml-libraries) for more detai
 
 ```python
 # test_crypto.py
-from generated.my_crypto_py import encrypt, decrypt, hash
+from generated.my_crypto_lib_py import encrypt, decrypt, hash
 
 # Test encryption
 message = "hello"

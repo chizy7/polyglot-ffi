@@ -123,6 +123,9 @@ def init(
 @click.option(
     "--force", is_flag=True, help="Also overwrite files that polyglot-ffi did not generate"
 )
+@click.option(
+    "--build", is_flag=True, help="Build the bindings after generating (as auto_build does)"
+)
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output")
 @click.pass_context
 def generate(
@@ -133,6 +136,7 @@ def generate(
     target: tuple,
     dry_run: bool,
     force: bool,
+    build: bool,
     verbose: bool,
 ) -> None:
     """
@@ -147,9 +151,8 @@ def generate(
         polyglot-ffi generate src/crypto.mli -o bindings/ -n crypto
     """
     from rich.markup import escape
-    from rich.progress import BarColumn, TaskProgressColumn
 
-    from polyglot_ffi.commands.generate import generate_bindings
+    from polyglot_ffi.commands.generate import generate_jobs
     from polyglot_ffi.core.config import validate_config
     from polyglot_ffi.core.jobs import load_project_config, resolve_jobs, run_build
 
@@ -184,31 +187,15 @@ def generate(
             source_file=source_file, output=output, name=name, targets=target, config=config
         )
 
-        results = []
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
-            BarColumn(),
-            TaskProgressColumn(),
             console=console,
         ) as progress:
-            main_task = progress.add_task("[cyan]Generating bindings...", total=len(jobs))
-            for job in jobs:
-                progress.update(main_task, description=f"[cyan]Generating {job.source_file}...")
-                results.append(
-                    generate_bindings(
-                        source_file=str(job.source_file),
-                        output_dir=str(job.output_dir),
-                        module_name=job.module_name,
-                        target_langs=list(job.targets),
-                        dry_run=dry_run,
-                        force=force,
-                        verbose=verbose,
-                        ocaml_libraries=list(job.libraries) or None,
-                    )
-                )
-                progress.advance(main_task)
-            progress.update(main_task, description="[green]Complete!")
+            task = progress.add_task("[cyan]Generating bindings...", total=None)
+            # Every job is checked before the first file is written
+            results = generate_jobs(jobs, dry_run=dry_run, force=force, verbose=verbose)
+            progress.update(task, description="[green]Complete!", completed=True)
 
         files = [file_path for result in results for file_path in result.get("files", [])]
         function_count = sum(len(result.get("functions", [])) for result in results)
@@ -230,15 +217,16 @@ def generate(
                 where = f"{job.source_file}: " if len(jobs) > 1 else ""
                 console.print(f"[yellow]Warning:[/yellow] {escape(where + warning)}")
 
-        # Build, if the configuration asks for it
-        if config is not None and config.build.auto_build and not dry_run:
+        # Build, if --build or the configuration asks for it
+        build_command = config.build.build_command if config is not None else None
+        if (build or (config is not None and config.build.auto_build)) and not dry_run:
             for build_dir in dict.fromkeys(job.output_dir for job in jobs):
-                succeeded, detail = run_build(build_dir, config.build.build_command)
+                succeeded, detail = run_build(build_dir, build_command)
                 if not succeeded:
                     console.print(f"[red]✗[/red] Build failed: {escape(detail)}")
                     sys.exit(1)
                 console.print(f"[green]✓[/green] Built: {escape(detail)}")
-                if config.build.build_command:
+                if build_command:
                     break  # a custom command builds the whole project once
 
     except Exception as e:

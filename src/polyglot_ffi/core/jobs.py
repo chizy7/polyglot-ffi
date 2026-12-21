@@ -9,7 +9,9 @@ directory.
 """
 
 import fnmatch
+import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -41,13 +43,31 @@ def load_project_config(project_dir: Path) -> PolyglotConfig | None:
     return load_config(config_path) if config_path.exists() else None
 
 
+# The comment as each generator writes it, alone on a line: "# ...", "; ...",
+# "/* ... */" and "(* ... *)"
+_GENERATED_HEADER = re.compile(
+    rb"^(?:#|;|/\*|\(\*) " + re.escape(GENERATED_MARKER.encode()) + rb"(?: \*/| \*\))?$"
+)
+# The comment is on the first line, except in dune-project, which has to
+# start with its (lang ...) lines
+_HEADER_LINES = 5
+
+
 def is_generated_file(path: Path) -> bool:
-    """True if a file starts with the comment that polyglot-ffi writes into its output."""
+    """
+    True if a file starts with the comment that polyglot-ffi writes into its output.
+
+    The comment has to be a line of its own among the first lines. A file that
+    only mentions the words, such as a README, does not count.
+    """
     try:
         with open(path, "rb") as handle:
-            return GENERATED_MARKER.encode() in handle.read(400)
+            head = handle.read(400)
     except OSError:
         return False
+    return any(
+        _GENERATED_HEADER.match(line.rstrip(b"\r")) for line in head.split(b"\n")[:_HEADER_LINES]
+    )
 
 
 def source_dir(config: PolyglotConfig) -> Path:
@@ -127,7 +147,7 @@ def _resolve_targets(
 def resolve_jobs(
     project_dir: Path | None = None,
     *,
-    source_file: str | Path | None = None,
+    source_file: str | Path | Sequence[str | Path] | None = None,
     output: str | Path | None = None,
     name: str | None = None,
     targets: tuple[str, ...] | list[str] = (),
@@ -138,8 +158,8 @@ def resolve_jobs(
 
     Args:
         project_dir: The project directory (default: the current directory)
-        source_file: A source file given on the command line; otherwise every
-            file the configuration lists is generated
+        source_file: A source file given on the command line, or several;
+            otherwise every file the configuration lists is generated
         output: Output directory given on the command line; otherwise the
             target's "output_dir", or "generated"
         name: Module name given on the command line (one source file only)
@@ -159,7 +179,9 @@ def resolve_jobs(
     resolved_targets = _resolve_targets(config, existing_config_path, tuple(targets))
 
     if source_file:
-        sources = [Path(source_file)]
+        if isinstance(source_file, str | Path):
+            source_file = [source_file]
+        sources = list(dict.fromkeys(Path(source) for source in source_file))
     elif config is not None:
         sources = configured_sources(config, project_dir)
         if not sources:
@@ -201,6 +223,22 @@ def resolve_jobs(
                 # Each module has its own dune project, so it needs its own directory
                 output_dir = output_dir / sanitize_module_name(source.stem)
             jobs.append(GenerationJob(source, output_dir, name, tuple(job_targets), libraries))
+
+    # Two modules in one directory would overwrite each other's files
+    by_directory: dict[Path, GenerationJob] = {}
+    for job in jobs:
+        other = by_directory.setdefault(job.output_dir, job)
+        if other is not job and other.source_file != job.source_file:
+            raise ConfigurationError(
+                f"{other.source_file} and {job.source_file} would both be generated into "
+                f"{job.output_dir}",
+                config_path=existing_config_path,
+                suggestions=[
+                    "Give the files different names: each module is generated into "
+                    "a directory named after its file",
+                    "Or leave one of them out with 'exclude' in the source section",
+                ],
+            )
     return jobs
 
 

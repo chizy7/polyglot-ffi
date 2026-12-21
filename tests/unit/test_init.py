@@ -233,7 +233,9 @@ class TestInitProject:
         (job,) = resolve_jobs()
         assert job.source_file == Path("src/demo.mli")
         assert job.output_dir == Path("generated")
-        assert "cd generated && dune build" in Path("Makefile").read_text(encoding="utf-8")
+        makefile = Path("Makefile").read_text(encoding="utf-8")
+        assert "OUTPUT_DIR = generated\n" in makefile
+        assert "\tpolyglot-ffi generate --build\n" in makefile
 
 
 class TestGenerateConfig:
@@ -351,7 +353,9 @@ class TestGenerateMakefile:
         """Test that build target uses dune."""
         makefile = generate_makefile("buildtest")
 
-        assert "dune build" in makefile
+        # The command knows the output directory; the Makefile does not repeat it
+        assert "\tpolyglot-ffi generate --build\n" in makefile
+        assert "dune build" not in makefile
 
     def test_generate_makefile_clean_target(self):
         """Test that clean target removes generated files."""
@@ -379,4 +383,6 @@ class TestGenerateMakefile:
     def test_generate_makefile_uses_the_output_directory(self):
         makefile = generate_makefile("lib", "lib", "out/python")
 
-        assert makefile.count("cd out/python && ") == 2
+        assert "OUTPUT_DIR = out/python\n" in makefile
+        assert makefile.count("cd $(OUTPUT_DIR) && ") == 1
+        assert "out/python" not in makefile.replace("OUTPUT_DIR = out/python", "")

@@ -14,10 +14,11 @@ from rich.markup import escape
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
-from polyglot_ffi.commands.generate import generate_bindings
+from polyglot_ffi.commands.generate import generate_jobs
 from polyglot_ffi.core.config import PolyglotConfig
 from polyglot_ffi.core.jobs import (
     CONFIG_FILE,
+    DEFAULT_OUTPUT_DIR,
     GenerationJob,
     load_project_config,
     resolve_jobs,
@@ -26,6 +27,9 @@ from polyglot_ffi.core.jobs import (
 from polyglot_ffi.utils.errors import PolyglotFFIError
 
 console = Console()
+
+# Directories below a watched directory that hold no sources
+SKIPPED_DIRECTORIES = {"_build", "_opam", "node_modules", "__pycache__"}
 
 
 def report_warnings(result: dict[str, Any]) -> None:
@@ -79,22 +83,19 @@ class SourceFileHandler(FileSystemEventHandler):
         if not watched:
             return
 
-        # Debounce: ignore if modified very recently
+        # Debounce. One save is often reported as several events, and those
+        # that arrive while the callback runs (a build takes seconds) are
+        # delivered when it returns. An event shortly after the callback
+        # started or finished is the same save, unless the file has changed
+        # since: an editor may create a file empty and write it a moment later.
         current_time = self._time_provider()
-        last_time = self.last_modified.get(file_path, 0)
-
-        if current_time - last_time < self.debounce_seconds:
-            return
-
-        # One save is often reported as several events. Those that arrive
-        # while the callback runs (a build takes seconds) are delivered when
-        # it returns; they are the same save unless the file changed meanwhile.
         signature = self._signature(file_path)
-        if (
-            signature is not None
-            and signature == self._handled.get(file_path)
-            and current_time - self._finished.get(file_path, 0) < self.debounce_seconds
-        ):
+        same_version = signature is None or signature == self._handled.get(file_path)
+        recent = (
+            current_time - self.last_modified.get(file_path, 0) < self.debounce_seconds
+            or current_time - self._finished.get(file_path, float("-inf")) < self.debounce_seconds
+        )
+        if recent and same_version:
             return
 
         self.last_modified[file_path] = current_time
@@ -155,23 +156,50 @@ class Regenerator:
         self.verbose = verbose
         self.config: PolyglotConfig | None = None
         self.jobs: list[GenerationJob] = []
+        # Files created in a watched directory after watching started
+        self._added: list[Path] = []
         self.reload()
 
     def reload(self) -> None:
         """Read the configuration again and work out the jobs."""
         self.config = load_project_config(self.project_dir)
-        jobs: list[GenerationJob] = []
-        if self.config is not None and not self.explicit_files and not self.directories:
-            jobs = resolve_jobs(self.project_dir, config=self.config)
-        for path in self.explicit_files:
-            jobs.extend(self._jobs_for(path))
+        sources = list(self.explicit_files)
         for directory in self.directories:
-            for path in sorted(directory.rglob("*.mli")):
-                jobs.extend(self._jobs_for(path))
-        self.jobs = jobs
+            sources.extend(p for p in sorted(directory.rglob("*.mli")) if self._is_source(p))
+        sources.extend(self._added)
+        # A file named twice (on its own and through its directory) is one source
+        sources = list({source.resolve(): source for source in sources}.values())
+        if sources:
+            self.jobs = resolve_jobs(self.project_dir, source_file=sources, config=self.config)
+        elif self.config is not None and not self.directories:
+            self.jobs = resolve_jobs(self.project_dir, config=self.config)
+        else:
+            self.jobs = []
 
-    def _jobs_for(self, source: Path) -> list[GenerationJob]:
-        return resolve_jobs(self.project_dir, source_file=source, config=self.config)
+    def _is_source(self, path: Path) -> bool:
+        """
+        True for an .mli below a watched directory that is a source file.
+
+        Build output and generated output are not: dune copies interfaces into
+        _build, and regenerating from a copy would rewrite the bindings and
+        start the next build.
+        """
+        if path.suffix != ".mli":
+            return False
+        for directory in self.directories:
+            if directory in path.parents:
+                inside = path.relative_to(directory).parts[:-1]
+                if any(part in SKIPPED_DIRECTORIES or part.startswith(".") for part in inside):
+                    return False
+                outputs = {job.output_dir.resolve() for job in self.jobs}
+                outputs.update(d.resolve() for d in self._output_dirs())
+                return not any(out == path.parent or out in path.parents for out in outputs)
+        return False
+
+    def _output_dirs(self) -> list[Path]:
+        if self.config is None:
+            return [self.project_dir / DEFAULT_OUTPUT_DIR]
+        return [self.project_dir / target.output_dir for target in self.config.targets]
 
     @property
     def watched_files(self) -> set[Path]:
@@ -188,39 +216,30 @@ class Regenerator:
 
     def is_watched(self, path: Path) -> bool:
         """True for a file being watched, including a new .mli in a watched directory."""
-        if path in self.watched_files:
-            return True
-        return path.suffix == ".mli" and any(d in path.parents for d in self.directories)
+        return path in self.watched_files or self._is_source(path)
 
     def jobs_for_change(self, path: Path) -> list[GenerationJob]:
         """The jobs to run after a file changed."""
         if path == self.config_path:
             self.reload()
             return list(self.jobs)
-        matching = [job for job in self.jobs if job.source_file.resolve() == path]
-        if not matching and self.is_watched(path):
-            # A file added to a watched directory since the last reload
-            matching = self._jobs_for(path)
-            self.jobs.extend(matching)
-        return matching
+        if path not in {job.source_file.resolve() for job in self.jobs} and self._is_source(path):
+            # A file added to a watched directory. Everything is generated
+            # again, because a second module moves each into its own directory.
+            self._added.append(path)
+            try:
+                self.reload()
+            except Exception:
+                self._added.remove(path)
+                raise
+            return list(self.jobs)
+        return [job for job in self.jobs if job.source_file.resolve() == path]
 
     def regenerate(self, path: Path) -> list[dict[str, Any]]:
         """Regenerate after a change to a file. Returns one result per job."""
-        results = []
-        for job in self.jobs_for_change(path):
-            results.append(
-                generate_bindings(
-                    source_file=str(job.source_file),
-                    output_dir=str(job.output_dir),
-                    module_name=job.module_name,
-                    target_langs=list(job.targets),
-                    dry_run=False,
-                    force=False,
-                    verbose=self.verbose,
-                    ocaml_libraries=list(job.libraries) or None,
-                )
-            )
-        return results
+        return generate_jobs(
+            self.jobs_for_change(path), dry_run=False, force=False, verbose=self.verbose
+        )
 
     def run_builds(self, results: list[dict[str, Any]]) -> list[tuple[bool, str]]:
         """Build each output directory that was regenerated."""
@@ -280,6 +299,7 @@ def watch_files(
             results = regenerator.regenerate(file_path)
             # The set of files may have changed with the configuration
             event_handler.watched_files = regenerator.watched_files
+            subscribe()
 
             stats["regenerations"] += 1
             stats["successes"] += 1
@@ -313,10 +333,21 @@ def watch_files(
     observer = Observer()
 
     # Watch the directories containing the files, and those named on the
-    # command line with everything below them
-    for directory in regenerator.watched_dirs:
-        recursive = directory in regenerator.directories
-        observer.schedule(event_handler, str(directory), recursive=recursive)
+    # command line with everything below them. Called again after each
+    # regeneration, because a new configuration can name other directories.
+    subscriptions: dict[Path, Any] = {}
+
+    def subscribe() -> None:
+        wanted = regenerator.watched_dirs
+        for directory in set(subscriptions) - wanted:
+            observer.unschedule(subscriptions.pop(directory))
+        for directory in wanted - set(subscriptions):
+            if directory.is_dir():
+                subscriptions[directory] = observer.schedule(
+                    event_handler, str(directory), recursive=directory in regenerator.directories
+                )
+
+    subscribe()
 
     # Start watching
     observer.start()

@@ -3,11 +3,12 @@ Generate command implementation.
 """
 
 import os
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from polyglot_ffi.core.config import GENERATOR_TARGETS
-from polyglot_ffi.core.jobs import is_generated_file
+from polyglot_ffi.core.jobs import GenerationJob, is_generated_file
 from polyglot_ffi.generators.c_stubs_gen import CStubGenerator
 from polyglot_ffi.generators.ctypes_gen import CtypesGenerator
 from polyglot_ffi.generators.dune_gen import DuneGenerator
@@ -58,6 +59,29 @@ def _relative_source_dir(source_path: Path, output_path: Path) -> str | None:
         return source_dir.as_posix()
 
 
+Outputs = list[tuple[Path, str]]
+
+
+def _check_overwrite(outputs: Outputs) -> None:
+    """Refuse to replace files that polyglot-ffi did not write."""
+    foreign = [path for path, _ in outputs if path.exists() and not is_generated_file(path)]
+    if foreign:
+        listed = ", ".join(str(path) for path in foreign)
+        raise GenerationError(
+            f"Refusing to overwrite files that polyglot-ffi did not generate: {listed}",
+            suggestions=[
+                "Use --force to overwrite them",
+                "Or choose another output directory with -o",
+            ],
+        )
+
+
+def _write_outputs(outputs: Outputs) -> None:
+    for path, content in outputs:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _write_file_with_error_handling(path, content)
+
+
 def generate_bindings(
     source_file: str | None,
     output_dir: str | None,
@@ -71,18 +95,73 @@ def generate_bindings(
     """
     Generate FFI bindings from a source file.
 
+    Nothing is written unless every file can be. See prepare_bindings for the
+    arguments and the result.
+
+    Args:
+        dry_run: If True, don't write files
+        force: If True, also overwrite files that polyglot-ffi did not generate
+    """
+    result, outputs = prepare_bindings(
+        source_file, output_dir, module_name, target_langs, verbose, ocaml_libraries
+    )
+    if not dry_run:
+        if not force:
+            _check_overwrite(outputs)
+        _write_outputs(outputs)
+    return result
+
+
+def generate_jobs(
+    jobs: Sequence[GenerationJob], dry_run: bool, force: bool, verbose: bool
+) -> list[dict[str, Any]]:
+    """
+    Generate the bindings of several jobs. Returns one result per job.
+
+    Every job is parsed, generated and checked before the first file is
+    written, so a problem in any of them leaves all output directories as
+    they were.
+    """
+    prepared = [
+        prepare_bindings(
+            str(job.source_file),
+            str(job.output_dir),
+            job.module_name,
+            list(job.targets),
+            verbose,
+            list(job.libraries) or None,
+        )
+        for job in jobs
+    ]
+    if not dry_run:
+        if not force:
+            _check_overwrite([output for _, outputs in prepared for output in outputs])
+        for _, outputs in prepared:
+            _write_outputs(outputs)
+    return [result for result, _ in prepared]
+
+
+def prepare_bindings(
+    source_file: str | None,
+    output_dir: str | None,
+    module_name: str | None,
+    target_langs: list[str] | None,
+    verbose: bool,
+    ocaml_libraries: list[str] | None = None,
+) -> tuple[dict[str, Any], Outputs]:
+    """
+    Work out the bindings of a source file without writing anything.
+
+    Returns the generation result and the files to write, with their contents.
+
     Args:
         source_file: Path to source .mli file
         output_dir: Output directory for generated files
         module_name: Module name (derived from filename if not provided)
         target_langs: Target languages (defaults to ['python'])
-        dry_run: If True, don't write files
-        force: If True, also overwrite files that polyglot-ffi did not generate
         verbose: Enable verbose output
         ocaml_libraries: Additional OCaml libraries to link (e.g., ['str', 'unix'])
 
-    Returns:
-        Dictionary with generation results
     """
     # Validate inputs
     if not source_file:
@@ -193,17 +272,27 @@ def generate_bindings(
         print("Generating Dune configuration...")
     dune_gen = DuneGenerator()
     sources_at = _relative_source_dir(source_path, output_path)
+    # The OCaml module is named after its file, whatever the bindings are called
+    try:
+        source_name = sanitize_module_name(source_path.stem)
+    except ValueError:
+        source_name = safe_module_name
     outputs.append(
         (
             output_path / "dune",
-            dune_gen.generate_dune(safe_module_name, ocaml_libraries, sources_at),
+            dune_gen.generate_dune(safe_module_name, ocaml_libraries, sources_at, source_name),
         )
     )
-    implementation = source_path.with_name(f"{safe_module_name}.ml")
+    if source_name != source_path.stem:
+        warnings.append(
+            f"'{source_path.stem}' is not a valid OCaml module name: the build expects "
+            f"{source_name}.mli and {source_name}.ml in {source_path.parent}"
+        )
+    implementation = source_path.with_name(f"{source_name}.ml")
     if sources_at and not implementation.exists():
         warnings.append(
             f"{implementation} not found: the build needs the implementation "
-            f"next to {source_path.name}, named after the module"
+            f"next to {source_path.name}, with the same name"
         )
     outputs.append((output_path / "dune-project", dune_gen.generate_dune_project(safe_module_name)))
 
@@ -217,26 +306,9 @@ def generate_bindings(
             )
         )
 
-    if not dry_run:
-        # A file that polyglot-ffi did not write is only replaced with --force
-        if not force:
-            foreign = [path for path, _ in outputs if path.exists() and not is_generated_file(path)]
-            if foreign:
-                listed = ", ".join(str(path) for path in foreign)
-                raise GenerationError(
-                    f"Refusing to overwrite files that polyglot-ffi did not generate: {listed}",
-                    suggestions=[
-                        "Use --force to overwrite them",
-                        "Or choose another output directory with -o",
-                    ],
-                )
-        output_path.mkdir(parents=True, exist_ok=True)
-        for path, content in outputs:
-            _write_file_with_error_handling(path, content)
-
     generated_files = [str(path) for path, _ in outputs]
 
-    return {
+    result = {
         "success": True,
         "module_name": module_name,
         "functions": [f.name for f in ir_module.functions],
@@ -244,3 +316,4 @@ def generate_bindings(
         "files": generated_files,
         "output_dir": str(output_path),
     }
+    return result, outputs

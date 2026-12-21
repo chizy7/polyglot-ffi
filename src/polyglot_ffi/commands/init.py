@@ -296,6 +296,10 @@ def generate_makefile(
     module = module_name or sanitize_module_name(name)
     return f"""# Makefile for {name}
 
+# Where polyglot.toml puts the bindings (output_dir). Only `make test` needs
+# it; change it here if you change it there.
+OUTPUT_DIR = {output_dir}
+
 .PHONY: generate build clean test help
 
 # Generate bindings from the .mli files listed in polyglot.toml
@@ -304,10 +308,11 @@ generate:
 	polyglot-ffi generate
 	@echo "✓ Bindings generated"
 
-# Build the OCaml library (the sources are read from src/)
-build: generate
-	@echo "Building OCaml library..."
-	cd {output_dir} && dune build
+# Generate, then build the OCaml library where polyglot.toml says
+# (the sources are read from src/)
+build:
+	@echo "Generating and building..."
+	polyglot-ffi generate --build
 	@echo "✓ Build complete"
 
 # Remove generated files and build output
@@ -319,14 +324,14 @@ clean:
 # Check that the bindings load in Python
 test: build
 	@echo "Testing Python bindings..."
-	cd {output_dir} && python3 -c "import {module}_py; print('loaded', {module}_py.__name__)"
+	cd $(OUTPUT_DIR) && python3 -c "import {module}_py; print('loaded', {module}_py.__name__)"
 	@echo "✓ Tests passed"
 
 # Help
 help:
 	@echo "Available targets:"
 	@echo "  make generate  - Generate FFI bindings"
-	@echo "  make build     - Build OCaml library"
+	@echo "  make build     - Generate and build the OCaml library"
 	@echo "  make clean     - Clean generated files"
 	@echo "  make test      - Test Python bindings"
 """
