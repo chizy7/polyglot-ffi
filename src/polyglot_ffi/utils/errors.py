@@ -7,6 +7,8 @@ Developer Experience - Better error messages.
 from dataclasses import dataclass
 from pathlib import Path
 
+from rich.markup import escape
+
 
 @dataclass
 class ErrorContext:
@@ -38,11 +40,11 @@ class PolyglotFFIError(Exception):
         lines = []
 
         # Error title
-        lines.append(f"[bold red]Error:[/bold red] {self.message}")
+        lines.append(f"[bold red]Error:[/bold red] {escape(self.message)}")
 
         # Location information
         if self.context.file_path:
-            location = f"  [dim]in[/dim] {self.context.file_path}"
+            location = f"  [dim]in[/dim] {escape(str(self.context.file_path))}"
             if self.context.line:
                 location += f"[dim]:[/dim]{self.context.line}"
                 if self.context.column:
@@ -57,20 +59,20 @@ class PolyglotFFIError(Exception):
             snippet_lines = self.context.code_snippet.split("\n")
             for i, line in enumerate(snippet_lines, 1):
                 if self.context.line and i == self.context.line:
-                    lines.append(f"  [yellow]→[/yellow] {line}")
+                    lines.append(f"  [yellow]→[/yellow] {escape(line)}")
                     if self.context.column:
                         # Add a caret pointer
                         pointer = " " * (self.context.column + 3) + "[red]^[/red]"
                         lines.append(pointer)
                 else:
-                    lines.append(f"    {line}")
+                    lines.append(f"    {escape(line)}")
 
         # Suggestions
         if self.suggestions:
             lines.append("")
             lines.append("[bold cyan]Suggestions:[/bold cyan]")
             for suggestion in self.suggestions:
-                lines.append(f"  • {suggestion}")
+                lines.append(f"  • {escape(suggestion)}")
 
         return "\n".join(lines)
 
@@ -172,17 +174,15 @@ def suggest_type_fix(invalid_type: str) -> list[str]:
 
     if invalid_type in type_corrections:
         correct = type_corrections[invalid_type]
-        suggestions.append(f"Did you mean '[cyan]{correct}[/cyan]'?")
+        suggestions.append(f"Did you mean '{correct}'?")
 
     # Check for option vs optional
     if "optional" in invalid_type.lower():
-        suggestions.append(
-            "Use '[cyan]option[/cyan]' instead of 'optional' (e.g., 'string option')"
-        )
+        suggestions.append("Use 'option' instead of 'optional' (e.g., 'string option')")
 
     # Check for array/list confusion
     if "array" in invalid_type.lower():
-        suggestions.append("OCaml uses '[cyan]list[/cyan]' instead of 'array' (e.g., 'int list')")
+        suggestions.append("OCaml uses 'list' instead of 'array' (e.g., 'int list')")
 
     if not suggestions:
         suggestions.append("Supported types: string, int, float, bool, unit")
@@ -197,21 +197,15 @@ def suggest_syntax_fix(syntax_error: str) -> list[str]:
     suggestions = []
 
     if "signature" in syntax_error.lower():
-        suggestions.append(
-            "Function signature format: [cyan]val name : type1 -> type2 -> return_type[/cyan]"
-        )
-        suggestions.append("Example: [dim]val encrypt : string -> string[/dim]")
+        suggestions.append("Function signature format: val name : type1 -> type2 -> return_type")
+        suggestions.append("Example: val encrypt : string -> string")
 
     if "record" in syntax_error.lower():
-        suggestions.append(
-            "Record format: [cyan]type name = { field1: type1; field2: type2 }[/cyan]"
-        )
+        suggestions.append("Record format: type name = { field1: type1; field2: type2 }")
         suggestions.append("Don't forget semicolons between fields!")
 
     if "variant" in syntax_error.lower():
-        suggestions.append(
-            "Variant format: [cyan]type name = Constructor1 | Constructor2 of type[/cyan]"
-        )
-        suggestions.append("Example: [dim]type result = Ok of string | Error of string[/dim]")
+        suggestions.append("Variant format: type name = Constructor1 | Constructor2 of type")
+        suggestions.append("Example: type result = Ok of string | Error of string")
 
     return suggestions

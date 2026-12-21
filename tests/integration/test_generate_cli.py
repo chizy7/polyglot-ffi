@@ -91,6 +91,34 @@ def test_generate_uses_libraries_from_config(tmp_path, monkeypatch, explicit_sou
     assert "(libraries ctypes str)" in dune
 
 
+def test_generate_reports_pattern_without_match(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("polyglot.toml").write_text(VALID_CONFIG.format(files='["*.mli"]'), encoding="utf-8")
+    result = runner.invoke(cli, ["generate"])
+
+    assert result.exit_code == 1, result.output
+    assert "No source file matches *.mli" in result.output
+
+
+def test_generate_reports_brackets_in_errors_and_paths(tmp_path, monkeypatch):
+    """Square brackets in a type or a path are printed, not read as rich markup."""
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    Path("bad.mli").write_text("val f : [/red] -> int\n", encoding="utf-8")
+    result = runner.invoke(cli, ["generate", "bad.mli"])
+
+    assert result.exit_code == 1, result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert "[/red]" in result.output
+
+    Path("good.mli").write_text("val f : int -> int\n", encoding="utf-8")
+    result = runner.invoke(cli, ["generate", "good.mli", "-o", "[bold]out", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "[bold]out" in result.output
+
+
 def test_generate_reports_config_without_source_files(tmp_path, monkeypatch):
     runner = CliRunner()
     monkeypatch.chdir(tmp_path)

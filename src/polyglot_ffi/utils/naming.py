@@ -70,7 +70,8 @@ _C_KEYWORDS = frozenset("""
     auto break case char const continue default do double else enum extern
     float for goto if inline int long register restrict return short signed
     sizeof static struct switch typedef union unsigned void volatile while
-    bool true false value result closure ml_args ml_result
+    asm typeof alignof bool true false value result closure ml_args ml_result
+    local_roots
     intnat uintnat malloc free memcpy strdup fputs abort stderr errno
 """.split())
 # Namespaces of the generated C code, the OCaml runtime and the C library
@@ -103,6 +104,11 @@ def safe_parameter_name(name: str) -> str:
     if reserved_in_c or name in _PYTHON_RESERVED:
         name += "_"
     return name
+
+
+_RESERVED_MODULE_NAMES = frozenset(
+    {"c", "ctypes", "type_description", "function_description", "types_generated"}
+)
 
 
 def sanitize_module_name(name: str) -> str:
@@ -153,13 +159,15 @@ def sanitize_module_name(name: str) -> str:
         )
 
     # Check for characters that cannot be in a module name (spaces, dots, slashes...)
-    invalid = sorted({char for char in sanitized if not (char.isalnum() or char == "_")})
+    invalid = sorted(
+        {char for char in sanitized if not (char.isascii() and (char.isalnum() or char == "_"))}
+    )
     if invalid and sanitized.replace("_", "").strip():
         shown = ", ".join(repr(char) for char in invalid)
         raise ValueError(
             f"Module name '{name}' is invalid: it contains {shown}.\n"
             f"  Suggestions:\n"
-            f"  • Use only letters, digits, hyphens and underscores (e.g., 'my_lib')"
+            f"  • Use only ASCII letters, digits, hyphens and underscores (e.g., 'my_lib')"
         )
 
     # Check if it's empty or contains only invalid characters
@@ -168,6 +176,15 @@ def sanitize_module_name(name: str) -> str:
             f"Module name '{name}' is invalid: must contain at least one letter or digit.\n"
             f"  Suggestions:\n"
             f"  • Use a descriptive name with letters (e.g., 'mymodule')"
+        )
+
+    # Modules the generated dune library contains itself
+    if sanitized.lower() in _RESERVED_MODULE_NAMES:
+        raise ValueError(
+            f"Module name '{name}' is invalid: the generated bindings contain a module "
+            f"of that name.\n"
+            f"  Suggestions:\n"
+            f"  • Choose another name (e.g., '{sanitized}_lib')"
         )
 
     return sanitized

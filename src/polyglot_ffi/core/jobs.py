@@ -86,18 +86,33 @@ def configured_sources(config: PolyglotConfig, project_dir: Path | None = None) 
     base = source_dir(config)
     root = (project_dir or Path.cwd()) / base
     sources: list[Path] = []
+    seen: set[Path] = set()  # the files themselves, however their paths are written
     for entry in config.source.files:
-        if any(char in entry for char in "*?["):
+        if not entry.strip():
+            raise ConfigurationError(
+                "An entry of 'files' in the source section is empty",
+                suggestions=['Name a file or a pattern: files = ["api.mli"]'],
+            )
+        if Path(entry).is_absolute():
+            matches = [Path(entry)]
+        elif any(char in entry for char in "*?["):
             matches = [base / path.relative_to(root) for path in sorted(root.glob(entry))]
         else:
             matches = [base / entry]
         for path in matches:
-            relative = path.relative_to(base).as_posix()
+            located = path if path.is_absolute() else (project_dir or Path.cwd()) / path
+            located = located.resolve()
+            try:
+                # Patterns of "exclude" are relative to the source directory
+                relative = located.relative_to(root.resolve()).as_posix()
+            except ValueError:
+                relative = path.as_posix()
             excluded = any(
                 fnmatch.fnmatch(relative, pattern) or fnmatch.fnmatch(path.name, pattern)
                 for pattern in config.source.exclude
             )
-            if not excluded and path not in sources:
+            if not excluded and located not in seen:
+                seen.add(located)
                 sources.append(path)
     return sources
 
@@ -185,8 +200,13 @@ def resolve_jobs(
     elif config is not None:
         sources = configured_sources(config, project_dir)
         if not sources:
+            listed = ", ".join(config.source.files)
             raise ConfigurationError(
-                "No source files are configured",
+                (
+                    f"No source file matches {listed} in {source_dir(config)}"
+                    if listed
+                    else "No source files are configured"
+                ),
                 config_path=config_path,
                 suggestions=[
                     "List at least one .mli file in the 'files' key of the source section",
@@ -221,7 +241,14 @@ def resolve_jobs(
             output_dir = Path(directory)
             if len(sources) > 1:
                 # Each module has its own dune project, so it needs its own directory
-                output_dir = output_dir / sanitize_module_name(source.stem)
+                try:
+                    output_dir = output_dir / sanitize_module_name(source.stem)
+                except ValueError as error:
+                    raise ConfigurationError(
+                        f"{source}: {str(error).splitlines()[0]}",
+                        config_path=existing_config_path,
+                        suggestions=["Rename the file, or leave it out with 'exclude'"],
+                    ) from error
             jobs.append(GenerationJob(source, output_dir, name, tuple(job_targets), libraries))
 
     # Two modules in one directory would overwrite each other's files
@@ -250,7 +277,7 @@ def output_dirs(project_dir: Path | None = None) -> list[Path]:
         return [project_dir / DEFAULT_OUTPUT_DIR]
     directories: list[Path] = []
     for target in config.targets:
-        directory = project_dir / target.output_dir
+        directory = project_dir / (target.output_dir or DEFAULT_OUTPUT_DIR)
         if directory not in directories:
             directories.append(directory)
     return directories

@@ -70,8 +70,8 @@ polyglot-ffi check
 # Check with dependencies
 polyglot-ffi check --check-deps
 
-# Check specific language
-polyglot-ffi check --lang python
+# Check the tools of one language (ocaml, python or rust)
+polyglot-ffi check --lang ocaml
 ```
 
 ### Clean Generated Files

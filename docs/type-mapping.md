@@ -103,6 +103,23 @@ void polyglot_free_error(char* message);
 The Python wrapper checks this after every call and raises the module's error
 class, for example `ShapesError: fail failed: Failure("boom")`.
 
+An exception raised while the OCaml module itself starts (a top-level
+`let () = ...` that fails) makes `import` raise `ImportError` with the
+exception's text.
+
+Two failures cannot be turned into exceptions and still end the process: running
+out of memory, and unbounded recursion in OCaml code (`Stack_overflow`), which
+overflows the stack of the Python thread that made the call.
+
+### Output and `at_exit`
+
+What OCaml prints is buffered by OCaml. When Python exits, the wrapper calls
+`polyglot_flush`, which runs the OCaml `at_exit` functions and so flushes
+`stdout` and `stderr`. Output therefore appears at the latest when the process
+ends; call `flush stdout`, or print with `print_endline` or `Printf.printf "...%!"`, to see it
+earlier. A program that uses the C stubs without the Python wrapper should call
+`polyglot_flush()` before it exits.
+
 ### Threads
 
 The stubs can be called from any thread. Each call registers the calling thread
@@ -128,7 +145,9 @@ memcpy(str->data, String_val(v), len)         /* string, with caml_string_length
 
 The Python wrapper validates arguments before the call: a value of the wrong
 type, an `int` outside the OCaml range, or a tuple of the wrong length raises
-the module's error class instead of reaching OCaml.
+the module's error class instead of reaching OCaml. Nothing is converted
+silently, with one exception: an `int` is accepted where a `float` is expected.
+A `bool` must be `True` or `False`, and a `str` is never read as a number.
 
 ### Strings and Bytes
 
@@ -219,6 +238,13 @@ generated as `range` and `len`. The C symbol is always `ml_<name>`, and the
 library's own exported functions all start with `polyglot_`, so the two cannot
 clash. If a value is declared more than once, the last declaration is used, as
 in OCaml. A prime is written out: `val f'` is called as `f_prime`.
+
+A label that C or Python cannot use as a parameter name also gets a trailing
+underscore: `~from` is passed as `from_`, `~typeof` as `typeof_`.
+
+A module cannot be called `c`, `ctypes`, `type_description`,
+`function_description` or `types_generated`: the generated dune library
+contains modules of those names. `generate` says so.
 
 ### Documentation Comments
 

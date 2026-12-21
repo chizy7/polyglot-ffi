@@ -567,6 +567,11 @@ REJECTED = [
     ("m.rev_bytes('text')", "expected bytes, got str"),
     ("m.echo(b'raw')", "expected str, got bytes"),
     ("m.echo('\\ud800')", "surrogates not allowed"),
+    ("m.negate('false')", "expected bool, got str"),
+    ("m.negate(1)", "expected bool, got int"),
+    ("m.half('1e3')", "expected float, got str"),
+    ("m.half(True)", "expected float, got bool"),
+    ("m.floats(['2.5'])", "expected float, got str"),
     ("m.missing(1)", "OCaml function 'missing' is not registered"),
     ("m.missing(1)", 'Callback.register "missing" missing'),
 ]

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import click
 from rich.console import Console
+from rich.markup import escape
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 console = Console()
@@ -56,7 +57,7 @@ def init(
 
     if interactive:
         console.print("[bold blue]Interactive Project Setup[/bold blue]")
-        project_name = click.prompt("Project name", default="my-lib")
+        project_name = click.prompt("Project name", default=project_name or "my-lib")
 
         from polyglot_ffi.core.config import GENERATOR_TARGETS
 
@@ -94,9 +95,9 @@ def init(
 
             progress.update(task, completed=True)
 
-        console.print(f"[green]✓[/green] Project '{project_name}' created!")
+        console.print(f"[green]✓[/green] Project '{escape(project_name)}' created!")
         console.print("\nNext steps:")
-        console.print(f"  cd {project_name}")
+        console.print(f"  cd {escape(project_name)}")
         console.print("  polyglot-ffi generate")
 
     except Exception as e:
@@ -106,7 +107,7 @@ def init(
         if isinstance(e, PolyglotFFIError):
             console.print(e.format_rich())
         else:
-            console.print(f"[red]Error:[/red] {e}")
+            console.print(f"[red]Error:[/red] {escape(str(e))}")
         if verbose:
             console.print_exception()
         sys.exit(1)
@@ -150,8 +151,6 @@ def generate(
         polyglot-ffi generate encryption.mli
         polyglot-ffi generate src/crypto.mli -o bindings/ -n crypto
     """
-    from rich.markup import escape
-
     from polyglot_ffi.commands.generate import generate_jobs
     from polyglot_ffi.core.config import validate_config
     from polyglot_ffi.core.jobs import load_project_config, resolve_jobs, run_build
@@ -169,7 +168,7 @@ def generate(
     try:
         config = load_project_config(Path.cwd())
         if config is not None and not source_file:
-            console.print(f"Using config: {config_path}")
+            console.print(f"Using config: {escape(str(config_path))}")
             config_warnings = validate_config(config)
             # A problem that stops generation is reported as an error below
             config_warnings = [
@@ -203,12 +202,12 @@ def generate(
             console.print("\n[yellow]Dry run - no files written[/yellow]")
             console.print("\nWould generate:")
             for file_path in files:
-                console.print(f"  [dim]→[/dim] {file_path}")
+                console.print(f"  [dim]→[/dim] {escape(str(file_path))}")
         else:
             console.print("\n[green]✓[/green] Bindings generated successfully!")
             console.print("\nGenerated files:")
             for file_path in files:
-                console.print(f"  [green]✓[/green] {file_path}")
+                console.print(f"  [green]✓[/green] {escape(str(file_path))}")
 
             console.print(f"\n[dim]Generated {function_count} function(s)[/dim]")
 
@@ -236,7 +235,7 @@ def generate(
         if isinstance(e, PolyglotFFIError):
             console.print(e.format_rich())
         else:
-            console.print(f"[red]Error:[/red] {e}")
+            console.print(f"[red]Error:[/red] {escape(str(e))}")
         if verbose:
             console.print_exception()
         sys.exit(1)
@@ -275,7 +274,7 @@ def watch(ctx: click.Context, paths: tuple, build: bool, verbose: bool) -> None:
         if isinstance(e, PolyglotFFIError):
             console.print(e.format_rich())
         else:
-            console.print(f"[red]Error:[/red] {e}")
+            console.print(f"[red]Error:[/red] {escape(str(e))}")
         if verbose:
             console.print_exception()
         sys.exit(1)
@@ -283,7 +282,7 @@ def watch(ctx: click.Context, paths: tuple, build: bool, verbose: bool) -> None:
 
 @cli.command()
 @click.option("--check-deps", is_flag=True, help="Check dependencies")
-@click.option("--lang", help="Check specific language support")
+@click.option("--lang", help="Check the tools of one language only: ocaml, python or rust")
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output")
 @click.pass_context
 def check(ctx: click.Context, check_deps: bool, lang: str | None, verbose: bool) -> None:
@@ -293,7 +292,7 @@ def check(ctx: click.Context, check_deps: bool, lang: str | None, verbose: bool)
     Example:
         polyglot-ffi check
         polyglot-ffi check --check-deps
-        polyglot-ffi check --lang rust
+        polyglot-ffi check --lang ocaml
     """
     from polyglot_ffi.commands.check import check_project, display_check_results
 
@@ -301,7 +300,14 @@ def check(ctx: click.Context, check_deps: bool, lang: str | None, verbose: bool)
     verbose = verbose or ctx.obj.get("global_verbose", False)
 
     try:
-        results = check_project(check_deps=check_deps, lang=lang)
+        if lang is not None and lang.lower() not in ("ocaml", "python", "rust"):
+            console.print(f"[red]Error:[/red] Unknown language '{escape(lang)}' for --lang")
+            console.print("Choose one of: ocaml, python, rust")
+            sys.exit(1)
+        # --lang names the tools to look for, so it implies --check-deps
+        results = check_project(
+            check_deps=check_deps or lang is not None, lang=lang.lower() if lang else None
+        )
         display_check_results(results)
 
         # Exit with error code if there are errors
@@ -314,7 +320,7 @@ def check(ctx: click.Context, check_deps: bool, lang: str | None, verbose: bool)
         if isinstance(e, PolyglotFFIError):
             console.print(e.format_rich())
         else:
-            console.print(f"[red]Error:[/red] {e}")
+            console.print(f"[red]Error:[/red] {escape(str(e))}")
         if verbose:
             console.print_exception()
         sys.exit(1)
@@ -360,7 +366,7 @@ def clean(ctx: click.Context, all: bool, dry_run: bool, yes: bool, verbose: bool
         if isinstance(e, PolyglotFFIError):
             console.print(e.format_rich())
         else:
-            console.print(f"[red]Error:[/red] {e}")
+            console.print(f"[red]Error:[/red] {escape(str(e))}")
         if verbose:
             console.print_exception()
         sys.exit(1)
@@ -374,7 +380,7 @@ def main() -> None:
         console.print("\n[yellow]Interrupted by user[/yellow]")
         sys.exit(130)
     except Exception as e:
-        console.print(f"[red]Unexpected error:[/red] {e}")
+        console.print(f"[red]Unexpected error:[/red] {escape(str(e))}")
         sys.exit(1)
 
 

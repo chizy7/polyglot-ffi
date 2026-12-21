@@ -62,7 +62,7 @@ The completion scripts provide:
 - **Command completion**: Auto-complete polyglot-ffi subcommands (init, generate, check, clean, watch)
 - **Option completion**: Tab-complete command options (--lang, --output, --dry-run, etc.)
 - **File completion**: Smart completion for .mli files when using generate command
-- **Language completion**: Auto-complete target languages (python, rust, go)
+- **Language completion**: Auto-complete the target language (Fish)
 - **Help text**: Show descriptions for commands and options (Fish and Zsh)
 
 ## Usage Examples
@@ -75,7 +75,7 @@ polyglot-ffi <TAB>
 polyglot-ffi init --l<TAB>  # Completes to --lang
 
 # Complete language names
-polyglot-ffi init mylib --lang <TAB>  # Shows: python rust go
+polyglot-ffi init mylib --lang <TAB>  # Fish shows: python
 
 # File completion for generate command
 polyglot-ffi generate src/<TAB>  # Shows .mli files in src/

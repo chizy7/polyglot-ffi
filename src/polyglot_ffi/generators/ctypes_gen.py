@@ -50,9 +50,17 @@ end
             "  open F",
         ]
 
+        # Names the signatures below are written with. A function called "bool"
+        # or "returning" would otherwise replace them for every later function.
+        used = {"ptr", "void", "returning", "foreign", *self.TYPE_MAP.values()}
+        taken = {func.name for func in module.functions}
+
         for func in module.functions:
             # Generate foreign function declaration
-            lines.append(f"  let {func.name} =")
+            binding = func.name
+            while binding in used or (binding != func.name and binding in taken):
+                binding += "_"
+            lines.append(f"  let {binding} =")
             lines.append(f'    F.foreign "ml_{func.name}"')
 
             # Build the ctypes signature. Unit parameters carry no data and do

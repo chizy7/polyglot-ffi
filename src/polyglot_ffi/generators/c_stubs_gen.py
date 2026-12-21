@@ -31,17 +31,30 @@ static void pg_thread_exit(void* unused) {
     caml_c_thread_unregister();
 }
 
+static char* pg_init_error = NULL;  /* set once, by pg_startup */
+
 static void pg_startup(void) {
     char* argv[] = {NULL};
-    caml_startup(argv);
+    value started = caml_startup_exn(argv);
+    if (Is_exception_result(started)) {
+        /* an exception raised while the OCaml modules were initialised */
+        char* message = caml_format_exception(Extract_exception(started));
+        pg_init_error = strdup(message);
+        caml_stat_free(message);
+    }
     pthread_key_create(&pg_thread_key, pg_thread_exit);
     pg_thread_registered = 1;  /* the thread that starts the runtime is known to it */
     caml_release_runtime_system();
 }
 
+static void pg_set_error(const char* message);
+
 /* OCaml runtime initialization - safe to call more than once, from any thread */
 void polyglot_init(void) {
     pthread_once(&pg_once, pg_startup);
+    if (pg_init_error != NULL) {
+        pg_set_error(pg_init_error);
+    }
 }
 
 static void pg_enter(void) {
@@ -72,6 +85,17 @@ static void pg_set_exception(value exn) {
     char* message = caml_format_exception(exn);
     pg_set_error(message);
     caml_stat_free(message);
+}
+
+/* Flush the OCaml output channels and run the at_exit functions */
+void polyglot_flush(void) {
+    polyglot_init();
+    pg_enter();
+    const value* at_exit = caml_named_value("Pervasives.do_at_exit");
+    if (at_exit != NULL) {
+        caml_callback_exn(*at_exit, Val_unit);
+    }
+    pg_leave();
 }
 
 char* polyglot_take_error(void) {
@@ -223,8 +247,13 @@ class CStubGenerator:
             "typedef struct { int64_t len; char data[]; } polyglot_string;",
             f"typedef struct {{ int64_t len; {SLOT} items[]; }} polyglot_list;",
             "",
-            "/* Initialize OCaml runtime - must be called before any other functions */",
+            "/* Initialize OCaml runtime - must be called before any other functions.",
+            "   If the OCaml code raised while starting, polyglot_take_error says so. */",
             "void polyglot_init(void);",
+            "",
+            "/* Flush the OCaml output channels and run the OCaml at_exit functions.",
+            "   Call it before the process exits. */",
+            "void polyglot_flush(void);",
             "",
             "/* Errors: a wrapper that fails (the OCaml function raised, or was never",
             "   registered with Callback.register) returns a zero value and stores a",

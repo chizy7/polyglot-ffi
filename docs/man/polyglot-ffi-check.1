@@ -13,8 +13,8 @@ checks that the tools needed to build bindings are installed.
 Also check that the required tools are on the PATH
 .TP
 .B \-\-lang LANGUAGE
-With \-\-check-deps, check the tools of one language only: ocaml, python or
-rust
+Check the tools of one language only: ocaml, python or rust. Implies
+\-\-check-deps
 .TP
 .B \-v, \-\-verbose
 Enable verbose output
@@ -66,7 +66,7 @@ $ polyglot-ffi check --check-deps
 .TP
 Check the tools of one language:
 .EX
-$ polyglot-ffi check --check-deps --lang ocaml
+$ polyglot-ffi check --lang ocaml
 .EE
 .SH EXIT STATUS
 .TP

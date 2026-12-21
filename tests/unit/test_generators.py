@@ -316,7 +316,9 @@ class TestLibraryLoading:
             loaded.append(Path(path).name)
             if fail:
                 raise OSError("image not found")
-            return MagicMock()
+            library = MagicMock()
+            library.polyglot_take_error.return_value = None  # the OCaml code started
+            return library
 
         monkeypatch.setattr(sys, "platform", platform)
         monkeypatch.setattr(ctypes, "CDLL", fake_cdll)

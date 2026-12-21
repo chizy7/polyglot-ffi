@@ -22,6 +22,8 @@ Generates OCaml ctypes type and function descriptions.
 ### Usage Example
 
 ```python
+from pathlib import Path
+
 from polyglot_ffi.parsers.ocaml import parse_mli_file
 from polyglot_ffi.generators.ctypes_gen import CtypesGenerator
 

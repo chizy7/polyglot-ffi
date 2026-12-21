@@ -66,7 +66,7 @@ module = parse_mli_string(mli_code)
 
 for func in module.functions:
     print(f"Function: {func.name}")
-    print(f"  Parameters: {[p.name for p in func.parameters]}")
+    print(f"  Parameters: {[p.name for p in func.params]}")
     print(f"  Return type: {func.return_type}")
 ```
 
