@@ -1,0 +1,100 @@
+src/polyglot_ffi/commands/generate.py
+  s_1b84d8749be223::t_cb0da9c12da402 128
+src/polyglot_ffi/commands/watch.py
+  s_1b84d8749be223::t_cb0da9c12da402 14,25-30,167
+src/polyglot_ffi/parsers/ocaml.py
+  s_1b84d8749be223::t_2407207969bd6f 125
+  s_1b84d8749be223::t_cb0da9c12da402 126-153,171,176-179,183-184,186-190,192,204-207,221-226,292-295,328-330,337,356-360,437,439-440,748,761-762,770-771,835-837
+src/polyglot_ffi/utils/naming.py
+  s_1b84d8749be223::t_cb0da9c12da402 74,76-77,86-87,98-103
+tests/integration/test_generate_cli.py
+  s_1b84d8749be223::t_2407207969bd6f 151-161,176-189
+tests/unit/test_naming.py
+  s_1b84d8749be223::t_2407207969bd6f 129-139
+tests/unit/test_parser.py
+  s_1b84d8749be223::t_2407207969bd6f 609-613,615-630,632-641,643-656,718-729,918-937
+  s_1b84d8749be223::t_21ccaa4b9ca870 614,631,642
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "940a821b3700f78bb21ca1a8b77b0920433f91a1",
+  "branch": "fix/parser-items",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:464cc32968432583612cab358efac12360401c114758cde7f5fa1a9459072af0",
+      "total_additions": 218,
+      "total_deletions": 35,
+      "accepted_lines": 212,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:464cc32968432583612cab358efac12360401c114758cde7f5fa1a9459072af0",
+      "stats": {
+        "total_additions": 218,
+        "total_deletions": 35,
+        "accepted_lines": 212,
+        "overriden_lines": 0,
+        "files": {
+          "src/polyglot_ffi/commands/generate.py": {
+            "total_additions": 1,
+            "total_deletions": 3,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/commands/watch.py": {
+            "total_additions": 8,
+            "total_deletions": 0,
+            "accepted_lines": 8,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/parsers/ocaml.py": {
+            "total_additions": 78,
+            "total_deletions": 22,
+            "accepted_lines": 76,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/utils/naming.py": {
+            "total_additions": 11,
+            "total_deletions": 2,
+            "accepted_lines": 11,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_generate_cli.py": {
+            "total_additions": 25,
+            "total_deletions": 5,
+            "accepted_lines": 25,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_naming.py": {
+            "total_additions": 11,
+            "total_deletions": 0,
+            "accepted_lines": 11,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_parser.py": {
+            "total_additions": 84,
+            "total_deletions": 3,
+            "accepted_lines": 80,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"940a821b3700f78bb21ca1a8b77b0920433f91a1","tree":"13fe314444071b39fbe073e6c5086c8072877d7d","files":{"src/polyglot_ffi/commands/generate.py":"2200782f1972af972552a98d7cce6c937143bdd8","src/polyglot_ffi/commands/watch.py":"7990fd71f4546e4f4c8030b562351590c7e58b8f","src/polyglot_ffi/parsers/ocaml.py":"cc23188c8dbb06c50c9b1c11442afc4dcc5e3ad0","src/polyglot_ffi/utils/naming.py":"b8af894be366eb6ebba17f03d0b45829084f7ebd","tests/integration/test_generate_cli.py":"8ec13a7f80ff174aadb9b8c1fe5a47e7142ccd4e","tests/unit/test_naming.py":"b1378366195df4de9f2661684c4c3fb36e32cfe6","tests/unit/test_parser.py":"2405dc172cab2b012ad467edc079bf4a3272a8b5"},"digest":"c7289864a150d4e50ba2ca45f580028790696e1438e2e34d72c10bff1a0ea8b1"}
+}
