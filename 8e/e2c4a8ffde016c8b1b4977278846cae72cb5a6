@@ -1,0 +1,99 @@
+docs/type-mapping.md
+  s_1b84d8749be223::t_cc8af0ecf845ca 119
+src/polyglot_ffi/core/config.py
+  s_1b84d8749be223::t_cc8af0ecf845ca 259-264
+src/polyglot_ffi/core/jobs.py
+  s_1b84d8749be223::t_cc8af0ecf845ca 89,103-109,114-115
+src/polyglot_ffi/parsers/ocaml.py
+  s_1b84d8749be223::t_cc8af0ecf845ca 975-976
+src/polyglot_ffi/utils/errors.py
+  s_1b84d8749be223::t_cc8af0ecf845ca 177,181,185,200-201,204,208-209
+tests/unit/test_awkward_input.py
+  s_1b84d8749be223::t_cc8af0ecf845ca 11,121-136,140,161-191
+  s_1b84d8749be223::t_56982c02d8a196 137-139
+tests/unit/test_errors.py
+  s_1b84d8749be223::t_cc8af0ecf845ca 129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "8ee2c4a8ffde016c8b1b4977278846cae72cb5a6",
+  "branch": "fix/pre-release-pass",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:908a4f0d8ab6032f2f891bab66b1b04a7827ac62b96d6af5ac7e7941a18d74e1",
+      "total_additions": 82,
+      "total_deletions": 23,
+      "accepted_lines": 80,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:908a4f0d8ab6032f2f891bab66b1b04a7827ac62b96d6af5ac7e7941a18d74e1",
+      "stats": {
+        "total_additions": 82,
+        "total_deletions": 23,
+        "accepted_lines": 80,
+        "overriden_lines": 0,
+        "files": {
+          "docs/type-mapping.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/core/config.py": {
+            "total_additions": 6,
+            "total_deletions": 1,
+            "accepted_lines": 6,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/core/jobs.py": {
+            "total_additions": 10,
+            "total_deletions": 2,
+            "accepted_lines": 10,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/parsers/ocaml.py": {
+            "total_additions": 2,
+            "total_deletions": 0,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/utils/errors.py": {
+            "total_additions": 8,
+            "total_deletions": 16,
+            "accepted_lines": 8,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_awkward_input.py": {
+            "total_additions": 54,
+            "total_deletions": 2,
+            "accepted_lines": 52,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_errors.py": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"8ee2c4a8ffde016c8b1b4977278846cae72cb5a6","tree":"4418790498818c8b1602bd327a8104d86533492d","files":{"docs/type-mapping.md":"2fd3deec4203cbcc2f4556754e7fc22086733e52","src/polyglot_ffi/core/config.py":"ef2218091a8fb424d0dada851d60f9277f98b0e5","src/polyglot_ffi/core/jobs.py":"2bdcc4020dcce6d4afb38e7d0360c13205a37015","src/polyglot_ffi/parsers/ocaml.py":"d50d67b6490de2f7a11e02e36b96849a375afbe3","src/polyglot_ffi/utils/errors.py":"0cf2aae638a9dad2a3e06a241666c788d618e86b","tests/unit/test_awkward_input.py":"da963c9b27fca2c19954f94c356e8f89be535a71","tests/unit/test_errors.py":"0c453e72f381d372886956f7c33d9de6289f85c2"},"digest":"ac8fca4265acfa72399eacfc4e6496aaa77693b7bb06a97c5393dd951a84fc45"}
+}
