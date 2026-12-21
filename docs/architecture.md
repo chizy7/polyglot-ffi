@@ -165,7 +165,7 @@ Generates C wrapper code:
 
 Generates Python wrapper:
 - **Automatic runtime initialization** (calls `polyglot_init()` at import)
-- **Platform detection** (macOS .dylib, Linux .so, Windows .dll)
+- **Library loading** with a clear error if the shared library has not been built
 - Type hints
 - Error handling with custom exceptions
 - UTF-8 encoding/decoding
@@ -176,9 +176,9 @@ Generates Python wrapper:
 Generates build configuration:
 - `dune` - Library and rule definitions with threading support
 - `dune-project` - Project metadata
-- **Shared library creation** rules for macOS and Linux
-- **OCaml library support** - Automatically links additional OCaml libraries (str, unix, threads, etc.)
-- **C library flags** - Adds appropriate C linker flags for OCaml libraries (e.g., `-lcamlstr` for `str`)
+- **Shared library creation** - one rule; OCaml links the library (`ocamlfind ocamlopt -output-obj`)
+- **Sources read in place** - `copy_files#` brings `<module>.ml` and `.mli` from the source directory
+- **OCaml library support** - the libraries of `polyglot.toml` are passed to `ocamlfind`, which supplies their C link flags
 
 ### 5. Commands (`src/polyglot_ffi/commands/`)
 

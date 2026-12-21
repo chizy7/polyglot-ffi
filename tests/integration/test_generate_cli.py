@@ -163,6 +163,7 @@ def test_generate_bindings_returns_warnings(tmp_path):
 
     source = tmp_path / "example.mli"
     source.write_text("val version : string\n", encoding="utf-8")
+    (tmp_path / "example.ml").write_text('let version = "1"\n', encoding="utf-8")
     result = generate_bindings(
         source_file=str(source),
         output_dir=str(tmp_path / "out"),

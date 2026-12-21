@@ -309,7 +309,7 @@ def _drop_handles(desc, address, owned):
 # name of the runtime above.
 RESERVED_FUNCTION_NAMES = frozenset(
     {"ctypes", "struct", "sys", "threading", "int", "float", "bool", "str", "bytes"}
-    | {"_lib", "_lib_ext", "_lib_path"}
+    | {"_lib", "_lib_ext", "_lib_names", "_lib_path"}
     | set(re.findall(r"\b_[A-Za-z]\w*", RUNTIME))
 )
 
@@ -418,17 +418,30 @@ class PythonGenerator:
             "from pathlib import Path",
             "from typing import Optional, List, Tuple, Any",
             "",
-            "# Determine library extension based on platform",
+            "# The shared library is built next to this file by `dune build`. Its",
+            "# extension is the one OCaml uses for shared libraries on the platform.",
             "if sys.platform == 'darwin':",
-            "    _lib_ext = 'dylib'",
+            "    _lib_ext = ('so', 'dylib')",
             "elif sys.platform == 'win32':",
-            "    _lib_ext = 'dll'",
+            "    _lib_ext = ('dll',)",
             "else:",
-            "    _lib_ext = 'so'",
+            "    _lib_ext = ('so',)",
             "",
             "# Load the shared library",
-            f'_lib_path = Path(__file__).parent / f"lib{safe_name}.{{_lib_ext}}"',
-            "_lib = ctypes.CDLL(str(_lib_path))",
+            f'_lib_names = [f"lib{safe_name}.{{ext}}" for ext in _lib_ext]',
+            "_lib_path = next(",
+            "    (Path(__file__).parent / name for name in _lib_names"
+            " if (Path(__file__).parent / name).exists()),",
+            "    Path(__file__).parent / _lib_names[0],",
+            ")",
+            "try:",
+            "    _lib = ctypes.CDLL(str(_lib_path))",
+            "except OSError as _error:",
+            "    raise ImportError(",
+            f'        f"{safe_name}_py cannot load the OCaml library {{_lib_path.name}}"',
+            '        + (f": {_error}" if _lib_path.exists() else ", which has not been built")',
+            '        + f". Build it by running `dune build` in {_lib_path.parent.resolve()}."',
+            "    ) from _error",
             "",
             "# Initialize OCaml runtime",
             "_lib.polyglot_init.argtypes = []",

@@ -152,6 +152,16 @@ def sanitize_module_name(name: str) -> str:
             f"  • Remove leading underscores"
         )
 
+    # Check for characters that cannot be in a module name (spaces, dots, slashes...)
+    invalid = sorted({char for char in sanitized if not (char.isalnum() or char == "_")})
+    if invalid and sanitized.replace("_", "").strip():
+        shown = ", ".join(repr(char) for char in invalid)
+        raise ValueError(
+            f"Module name '{name}' is invalid: it contains {shown}.\n"
+            f"  Suggestions:\n"
+            f"  • Use only letters, digits, hyphens and underscores (e.g., 'my_lib')"
+        )
+
     # Check if it's empty or contains only invalid characters
     if not sanitized or not sanitized.replace("_", "").isalnum():
         raise ValueError(

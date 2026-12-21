@@ -29,8 +29,8 @@ def cli(ctx: click.Context, verbose: bool) -> None:
 
 
 @cli.command()
-@click.option("--lang", multiple=True, help="Target languages (e.g., python, rust)")
-@click.option("--template", default="library", help="Project template")
+@click.option("--lang", multiple=True, help="Target language (default and only choice: python)")
+@click.option("--template", default="library", help="Project template (only: library)")
 @click.option("--interactive", is_flag=True, help="Interactive project setup")
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output")
 @click.argument("project_name", required=False)
@@ -47,7 +47,7 @@ def init(
     Initialize a new polyglot FFI project.
 
     Example:
-        polyglot-ffi init my-crypto-lib --lang python --lang rust
+        polyglot-ffi init my-crypto-lib
     """
     from polyglot_ffi.commands.init import init_project
 
@@ -58,19 +58,19 @@ def init(
         console.print("[bold blue]Interactive Project Setup[/bold blue]")
         project_name = click.prompt("Project name", default="my-lib")
 
-        target_langs = []
-        while True:
-            lang_choice = click.prompt(
-                "Target language (python/rust/go, or 'done')", default="python"
-            )
-            if lang_choice.lower() == "done":
-                break
-            if lang_choice in ("python", "rust", "go"):
-                target_langs.append(lang_choice)
-            else:
-                console.print(f"[red]Unknown language: {lang_choice}[/red]")
+        from polyglot_ffi.core.config import GENERATOR_TARGETS
 
-        lang = tuple(target_langs) if target_langs else ("python",)
+        if len(GENERATOR_TARGETS) > 1:
+            lang = (
+                click.prompt(
+                    "Target language",
+                    type=click.Choice(GENERATOR_TARGETS, case_sensitive=False),
+                    default=GENERATOR_TARGETS[0],
+                ),
+            )
+        else:
+            lang = GENERATOR_TARGETS
+            console.print(f"Target language: {lang[0]} (the only one available so far)")
 
     if not project_name:
         console.print("[red]Error: project_name is required[/red]")
@@ -116,9 +116,16 @@ def init(
 @click.argument("source_file", type=click.Path(exists=True), required=False)
 @click.option("-o", "--output", type=click.Path(), help="Output directory")
 @click.option("-n", "--name", help="Module name")
-@click.option("--target", multiple=True, help="Target languages")
+@click.option(
+    "--target", multiple=True, help="Target languages (default: those enabled in polyglot.toml)"
+)
 @click.option("--dry-run", is_flag=True, help="Show what would be generated")
-@click.option("--force", is_flag=True, help="Force regeneration")
+@click.option(
+    "--force", is_flag=True, help="Also overwrite files that polyglot-ffi did not generate"
+)
+@click.option(
+    "--build", is_flag=True, help="Build the bindings after generating (as auto_build does)"
+)
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output")
 @click.pass_context
 def generate(
@@ -129,17 +136,25 @@ def generate(
     target: tuple,
     dry_run: bool,
     force: bool,
+    build: bool,
     verbose: bool,
 ) -> None:
     """
     Generate FFI bindings from source files.
 
+    Without SOURCE_FILE, every file listed in polyglot.toml is generated.
+    Options given here override the configuration.
+
     Examples:
+        polyglot-ffi generate
         polyglot-ffi generate encryption.mli
         polyglot-ffi generate src/crypto.mli -o bindings/ -n crypto
-        polyglot-ffi generate --target python --target rust
     """
-    from polyglot_ffi.commands.generate import generate_bindings
+    from rich.markup import escape
+
+    from polyglot_ffi.commands.generate import generate_jobs
+    from polyglot_ffi.core.config import validate_config
+    from polyglot_ffi.core.jobs import load_project_config, resolve_jobs, run_build
 
     # Use local verbose flag OR global verbose flag (support both positions)
     verbose = verbose or ctx.obj.get("global_verbose", False)
@@ -152,110 +167,67 @@ def generate(
         sys.exit(1)
 
     try:
-        ocaml_libraries = None
-        if config_path.exists():
-            from polyglot_ffi.core.config import load_config, validate_config
+        config = load_project_config(Path.cwd())
+        if config is not None and not source_file:
+            console.print(f"Using config: {config_path}")
+            config_warnings = validate_config(config)
+            # A problem that stops generation is reported as an error below
+            config_warnings = [
+                w
+                for w in config_warnings
+                if w != "No target languages are enabled" and "has no generator" not in w
+            ]
+            if config_warnings:
+                console.print("\n[yellow]Configuration warnings:[/yellow]")
+                for warning in config_warnings:
+                    console.print(f"  [yellow]⚠[/yellow] {escape(warning)}")
 
-            if not source_file:
-                console.print(f"Using config: {config_path}")
-
-            config = load_config(config_path)
-            ocaml_libraries = config.source.libraries or None
-
-            if not source_file:
-                # Validate config and show warnings
-                warnings = validate_config(config)
-                if warnings:
-                    console.print("\n[yellow]Configuration warnings:[/yellow]")
-                    for warning in warnings:
-                        console.print(f"  [yellow]⚠[/yellow] {warning}")
-
-                    # If no targets are enabled, provide helpful suggestions
-                    if "No target languages are enabled" in warnings:
-                        console.print("\n[yellow]Suggestions:[/yellow]")
-                        console.print(
-                            "  • Set 'enabled = true' for at least one target in polyglot.toml"
-                        )
-                        console.print(
-                            "  • Or use --target flag to specify targets: polyglot-ffi generate --target python"  # noqa: E501
-                        )
-                        console.print("  • Run 'polyglot-ffi check' to validate your configuration")
-                        console.print()
-
-                # Get source file from config if not provided
-                if config.source.files and len(config.source.files) > 0:
-                    source_dir = config.source.dir or "src"
-                    source_file = str(Path(source_dir) / config.source.files[0])
-                else:
-                    from polyglot_ffi.utils.errors import ConfigurationError
-
-                    raise ConfigurationError(
-                        "No source files are configured",
-                        config_path=config_path,
-                        suggestions=[
-                            "List at least one .mli file in the 'files' key of the source section",
-                            "Or pass the file directly: polyglot-ffi generate <source_file>",
-                        ],
-                    )
-
-        from rich.progress import BarColumn, TaskProgressColumn, TimeRemainingColumn
+        # Everything the command line leaves out comes from the configuration
+        jobs = resolve_jobs(
+            source_file=source_file, output=output, name=name, targets=target, config=config
+        )
 
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
-            BarColumn(),
-            TaskProgressColumn(),
-            TimeRemainingColumn(),
             console=console,
         ) as progress:
-            # Create main task
-            main_task = progress.add_task("[cyan]Generating bindings...", total=5)
+            task = progress.add_task("[cyan]Generating bindings...", total=None)
+            # Every job is checked before the first file is written
+            results = generate_jobs(jobs, dry_run=dry_run, force=force, verbose=verbose)
+            progress.update(task, description="[green]Complete!", completed=True)
 
-            # Parse
-            progress.update(main_task, description="[cyan]Parsing source file...")
-            progress.advance(main_task)
-
-            # Generate (the actual generation happens here)
-            result = generate_bindings(
-                source_file=source_file,
-                output_dir=output,
-                module_name=name,
-                target_langs=list(target) if target else None,
-                dry_run=dry_run,
-                force=force,
-                verbose=verbose,
-                ocaml_libraries=ocaml_libraries,
-            )
-
-            # Update progress for each stage
-            progress.update(main_task, description="[cyan]Generated ctypes bindings")
-            progress.advance(main_task)
-
-            progress.update(main_task, description="[cyan]Generated C stubs")
-            progress.advance(main_task)
-
-            progress.update(main_task, description="[cyan]Generated Python wrappers")
-            progress.advance(main_task)
-
-            progress.update(main_task, description="[green]Complete!", completed=5)
-
+        files = [file_path for result in results for file_path in result.get("files", [])]
+        function_count = sum(len(result.get("functions", [])) for result in results)
         if dry_run:
             console.print("\n[yellow]Dry run - no files written[/yellow]")
             console.print("\nWould generate:")
-            for file_path in result.get("files", []):
+            for file_path in files:
                 console.print(f"  [dim]→[/dim] {file_path}")
         else:
             console.print("\n[green]✓[/green] Bindings generated successfully!")
             console.print("\nGenerated files:")
-            for file_path in result.get("files", []):
+            for file_path in files:
                 console.print(f"  [green]✓[/green] {file_path}")
 
-            console.print(f"\n[dim]Generated {len(result.get('functions', []))} function(s)[/dim]")
+            console.print(f"\n[dim]Generated {function_count} function(s)[/dim]")
 
-        from rich.markup import escape
+        for job, result in zip(jobs, results, strict=True):
+            for warning in result.get("warnings", []):
+                where = f"{job.source_file}: " if len(jobs) > 1 else ""
+                console.print(f"[yellow]Warning:[/yellow] {escape(where + warning)}")
 
-        for warning in result.get("warnings", []):
-            console.print(f"[yellow]Warning:[/yellow] {escape(warning)}")
+        # Build, if --build or the configuration asks for it
+        build_command = config.build.build_command if config is not None else None
+        if (build or (config is not None and config.build.auto_build)) and not dry_run:
+            for build_dir in dict.fromkeys(job.output_dir for job in jobs):
+                succeeded, detail = run_build(build_dir, build_command)
+                if not succeeded:
+                    console.print(f"[red]✗[/red] Build failed: {escape(detail)}")
+                    sys.exit(1)
+                console.print(f"[green]✓[/green] Built: {escape(detail)}")
+                if build_command:
+                    break  # a custom command builds the whole project once
 
     except Exception as e:
         # Check if it's a polyglot-ffi error with rich formatting
@@ -349,18 +321,25 @@ def check(ctx: click.Context, check_deps: bool, lang: str | None, verbose: bool)
 
 
 @cli.command()
-@click.option("--all", is_flag=True, help="Clean all generated files")
+@click.option(
+    "--all", is_flag=True, help="Also remove build output (_build, the shared library, caches)"
+)
 @click.option("--dry-run", is_flag=True, help="Show what would be deleted")
+@click.option("-y", "--yes", is_flag=True, help="Delete without asking for confirmation")
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output")
 @click.pass_context
-def clean(ctx: click.Context, all: bool, dry_run: bool, verbose: bool) -> None:
+def clean(ctx: click.Context, all: bool, dry_run: bool, yes: bool, verbose: bool) -> None:
     """
     Clean generated files.
+
+    Only files that polyglot-ffi generated are removed, from the output
+    directories in polyglot.toml. The files are listed and you are asked to
+    confirm, unless --yes is given.
 
     Example:
         polyglot-ffi clean
         polyglot-ffi clean --dry-run
-        polyglot-ffi clean --all
+        polyglot-ffi clean --all --yes
     """
     from polyglot_ffi.commands.clean import clean_project
 
@@ -368,7 +347,13 @@ def clean(ctx: click.Context, all: bool, dry_run: bool, verbose: bool) -> None:
     verbose = verbose or ctx.obj.get("global_verbose", False)
 
     try:
-        clean_project(all_files=all, dry_run=dry_run)
+        clean_project(
+            all_files=all,
+            dry_run=dry_run,
+            confirm=None if yes else lambda question: click.confirm(question, default=False),
+        )
+    except click.Abort:
+        raise
     except Exception as e:
         from polyglot_ffi.utils.errors import PolyglotFFIError
 
