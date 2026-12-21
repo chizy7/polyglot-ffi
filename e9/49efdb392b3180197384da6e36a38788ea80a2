@@ -1,0 +1,311 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_985a627b16e026 17-18,21-29,64-71
+docs/architecture.md
+  s_1b84d8749be223::t_a474aee6f7d52f 168,179-181
+docs/configuration.md
+  s_1b84d8749be223::t_6b479c9190630a 9,11,21-25,27-29,31-33,36-37,42,51-58,62,65,68-72,77-79,82,84,86,88-90,93-95,99,101,103,107-108,113,116-120,122,132,137,139-141,145-147,149,157,160-166,169,172-173,175-176,179-189,204-205,208-210,212,221,223-224,227,229,237-241,243-245,248,262,264-269,271,273,275,281-282,284-285,287-288,298-299,304,306,308-310,315
+docs/faq.md
+  s_1b84d8749be223::t_a474aee6f7d52f 75-76,83-84,316,323,325,327,329
+docs/man/polyglot-ffi-clean.1
+  s_1b84d8749be223::t_7adf73d7eaeaab 6,8-9,11-18,21-22,24-25,28-29,32,34,36,38-41,43-46,49,54,59,61,65-68,70-72,74-76,80,83-84,87-88
+docs/man/polyglot-ffi-config.5
+  s_1b84d8749be223::t_7adf73d7eaeaab 9-10,12-13,20,26,33-34,36-37,39-40,42-45,47-48,50-54,56-58,60-63,65-77,86-90,92-94,97-98,101,103,105,107,109-111,115,119-120
+docs/man/polyglot-ffi-generate.1
+  s_1b84d8749be223::t_7adf73d7eaeaab 6,8,19,21-30,34-35,38-39,42-43,45-48,53-56,61,72-73,75,79,82-84,88-93,129-133,149,159-161
+docs/man/polyglot-ffi-init.1
+  s_1b84d8749be223::t_7adf73d7eaeaab 8,12,16-21,25-28,30-32,34-35,37-38,41,43,47,50-54,58,60-62,65,67,75-76,82-84
+docs/man/polyglot-ffi-watch.1
+  s_1b84d8749be223::t_7adf73d7eaeaab 6,8-9,11-16,20-22,24-26,29,31,35-41,43-48,51,56,58,61,63,66,68,73,76
+docs/man/polyglot-ffi.1
+  s_1b84d8749be223::t_7adf73d7eaeaab 58
+docs/quick_reference.md
+  s_1b84d8749be223::t_a474aee6f7d52f 32-35,47,83,86,88-90,191-194,196-198
+docs/quickstart.md
+  s_1b84d8749be223::t_a474aee6f7d52f 137-139,186,305-308,310-313,315-316,319-320,326-330,332-334,353,355-357,360
+  s_1b84d8749be223::t_66ee12e97f2f0e 152
+examples/simple-math/polyglot.toml
+  s_1b84d8749be223::t_90ea4dcb385d55 6-9,11-13
+polyglot.toml.example
+  s_1b84d8749be223::t_7adf73d7eaeaab 25-26,33,36-37,39-40
+src/polyglot_ffi/cli/main.py
+  s_1b84d8749be223::t_2c4ed8dc10b32a 32-33,50,61,63-73
+  s_1b84d8749be223::t_c29713657fce19 119-121,123-125,141-143,145,149-151,153-154,167-185,187,195-211,213-214,218,223,226,228-231,233-242
+  s_1b84d8749be223::t_2a2d048911b2eb 336-338,340,343,347-350,354,362-368
+src/polyglot_ffi/commands/clean.py
+  s_1b84d8749be223::t_2a2d048911b2eb 8,12,14,20-62,67-70,74-75,78,83,86-92,94-101,125,127,132,135,138-140,145-159,163-165,167,169-170,174-177,179-182,185,194-206,211-220,224
+src/polyglot_ffi/commands/generate.py
+  s_1b84d8749be223::t_f9f38d857c27bc 5,44-60,195,197-200,202-207
+  s_1b84d8749be223::t_3d87a3f519b0df 9-10,17,80,129-134,160-161,166-173,179-189,208,213-216,218-222,224-235,237
+  s_1b84d8749be223::t_c29713657fce19 196,201,223
+src/polyglot_ffi/commands/init.py
+  s_1b84d8749be223::t_2c4ed8dc10b32a 5,9,12-14,22-25,27,29,34-37,39-59,65-70,72-77,110-111,113,117,180-181,204-219,246-248,251-252,255,260,262,264,267,275,280,285-296,299,301,304,307,310,313,316,319,322
+src/polyglot_ffi/commands/watch.py
+  s_1b84d8749be223::t_4127e30a7f55a1 4,18-26,43-46,55,65,70-73,76-79,117-233,249-253,255,272,280-282,287-290,292,294-298,300-303,307,310-312,315-319,326-327,329-330
+  s_1b84d8749be223::t_e373496c9d601e 66-68,89-99,101,104-116
+src/polyglot_ffi/core/config.py
+  s_1b84d8749be223::t_2c4ed8dc10b32a 15-16,18-20,64-67,197-201,225-229
+  s_1b84d8749be223::t_00c46e5910fab4 17,21,250-254,257-259,272-280
+src/polyglot_ffi/core/jobs.py
+  s_1b84d8749be223::t_00c46e5910fab4 1-103,105-113,116,118-120,122-123,125-242
+  s_1b84d8749be223::t_4127e30a7f55a1 104,114-115,117,121,124
+src/polyglot_ffi/generators/dune_gen.py
+  s_1b84d8749be223::t_1aa19bad70732b 11-23,29-31,36-46,52,67-69,71-72,75-79
+src/polyglot_ffi/generators/python_gen.py
+  s_1b84d8749be223::t_cb93b926c8a40e 312
+  s_1b84d8749be223::t_1aa19bad70732b 421-422,424,426,428,440
+  s_1b84d8749be223::t_5de3bbfd24cc98 431,433-435
+  s_1b84d8749be223::t_c6346b91f56332 432,436-439,444
+  s_1b84d8749be223::t_ad717f015cd6d2 441-443
+src/polyglot_ffi/utils/naming.py
+  s_1b84d8749be223::t_2c4ed8dc10b32a 155-164
+tests/integration/test_cli_commands.py
+  s_1b84d8749be223::t_bb38690755f7f3 237-239,247,251,255-262,264,268-274,299-303,305-307,309-317,319-320,322-355,357,369,382-383,405,426,431-438,443,445,449-450,453,458-472,485-546,569-572,579-580,582
+  s_1b84d8749be223::t_ad717f015cd6d2 474
+tests/integration/test_generate_cli.py
+  s_1b84d8749be223::t_bb38690755f7f3 166
+tests/integration/test_init_build.py
+  s_1b84d8749be223::t_cbb1b1f3886ea4 1-120
+  s_1b84d8749be223::t_ad717f015cd6d2 121-125
+tests/integration/test_runtime_marshaling.py
+  s_1b84d8749be223::t_cbb1b1f3886ea4 592,603
+tests/unit/test_generators.py
+  s_1b84d8749be223::t_66ee12e97f2f0e 5-7,300-356
+  s_1b84d8749be223::t_bb38690755f7f3 251,253,256-264,266,268-269,271-273,275-279,281,284-286,288-289
+tests/unit/test_init.py
+  s_1b84d8749be223::t_bb38690755f7f3 34,53,78,99,122,135,345,348,360-361,364,367-377,379-380,382
+  s_1b84d8749be223::t_91788d24d3f431 149-150,153-189,192-195,197-199,201-236
+  s_1b84d8749be223::t_1a69eb0e9ba4b4 200
+tests/unit/test_jobs.py
+  s_1b84d8749be223::t_1a69eb0e9ba4b4 1-632,634-737
+  s_1b84d8749be223::t_6943dd1f782253 633
+  s_1b84d8749be223::t_e373496c9d601e 738-800
+  s_1b84d8749be223::t_a6b9c08cfdd696 801-972,974-1031,1033-1050
+  s_1b84d8749be223::t_048d182de7d12b 973,1032
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "e949efdb392b3180197384da6e36a38788ea80a2",
+  "branch": "fix/cli-config",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:430db5bcde408f802b65138a687c70348c563d3c313e920287de9c015091cf91",
+      "total_additions": 3066,
+      "total_deletions": 1316,
+      "accepted_lines": 2991,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:430db5bcde408f802b65138a687c70348c563d3c313e920287de9c015091cf91",
+      "stats": {
+        "total_additions": 3066,
+        "total_deletions": 1316,
+        "accepted_lines": 2991,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 19,
+            "total_deletions": 0,
+            "accepted_lines": 19,
+            "overriden_lines": 0
+          },
+          "docs/architecture.md": {
+            "total_additions": 4,
+            "total_deletions": 4,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "docs/configuration.md": {
+            "total_additions": 137,
+            "total_deletions": 234,
+            "accepted_lines": 132,
+            "overriden_lines": 0
+          },
+          "docs/faq.md": {
+            "total_additions": 10,
+            "total_deletions": 13,
+            "accepted_lines": 9,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-clean.1": {
+            "total_additions": 52,
+            "total_deletions": 113,
+            "accepted_lines": 47,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-config.5": {
+            "total_additions": 65,
+            "total_deletions": 119,
+            "accepted_lines": 63,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-generate.1": {
+            "total_additions": 50,
+            "total_deletions": 34,
+            "accepted_lines": 50,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-init.1": {
+            "total_additions": 40,
+            "total_deletions": 58,
+            "accepted_lines": 38,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-watch.1": {
+            "total_additions": 42,
+            "total_deletions": 89,
+            "accepted_lines": 39,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi.1": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/quick_reference.md": {
+            "total_additions": 17,
+            "total_deletions": 11,
+            "accepted_lines": 17,
+            "overriden_lines": 0
+          },
+          "docs/quickstart.md": {
+            "total_additions": 34,
+            "total_deletions": 30,
+            "accepted_lines": 30,
+            "overriden_lines": 0
+          },
+          "examples/simple-math/polyglot.toml": {
+            "total_additions": 7,
+            "total_deletions": 4,
+            "accepted_lines": 7,
+            "overriden_lines": 0
+          },
+          "polyglot.toml.example": {
+            "total_additions": 7,
+            "total_deletions": 5,
+            "accepted_lines": 7,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/cli/main.py": {
+            "total_additions": 107,
+            "total_deletions": 110,
+            "accepted_lines": 103,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/commands/clean.py": {
+            "total_additions": 124,
+            "total_deletions": 65,
+            "accepted_lines": 130,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/commands/generate.py": {
+            "total_additions": 91,
+            "total_deletions": 65,
+            "accepted_lines": 86,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/commands/init.py": {
+            "total_additions": 103,
+            "total_deletions": 35,
+            "accepted_lines": 103,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/commands/watch.py": {
+            "total_additions": 207,
+            "total_deletions": 78,
+            "accepted_lines": 206,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/core/config.py": {
+            "total_additions": 42,
+            "total_deletions": 13,
+            "accepted_lines": 38,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/core/jobs.py": {
+            "total_additions": 248,
+            "total_deletions": 6,
+            "accepted_lines": 242,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/dune_gen.py": {
+            "total_additions": 38,
+            "total_deletions": 71,
+            "accepted_lines": 38,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/generators/python_gen.py": {
+            "total_additions": 42,
+            "total_deletions": 29,
+            "accepted_lines": 20,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/utils/naming.py": {
+            "total_additions": 10,
+            "total_deletions": 0,
+            "accepted_lines": 10,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_cli_commands.py": {
+            "total_additions": 181,
+            "total_deletions": 51,
+            "accepted_lines": 178,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_generate_cli.py": {
+            "total_additions": 1,
+            "total_deletions": 0,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_init_build.py": {
+            "total_additions": 127,
+            "total_deletions": 2,
+            "accepted_lines": 125,
+            "overriden_lines": 0
+          },
+          "tests/integration/test_runtime_marshaling.py": {
+            "total_additions": 2,
+            "total_deletions": 2,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_generators.py": {
+            "total_additions": 92,
+            "total_deletions": 35,
+            "accepted_lines": 88,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_init.py": {
+            "total_additions": 114,
+            "total_deletions": 37,
+            "accepted_lines": 108,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_jobs.py": {
+            "total_additions": 1052,
+            "total_deletions": 2,
+            "accepted_lines": 1050,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"e949efdb392b3180197384da6e36a38788ea80a2","tree":"23cd2fa7ec21e407f4724002cd6baf3ae3add990","files":{"CHANGELOG.md":"1a7d4c98eeb41c3f2174309000f90ded5e2c1d4d","docs/architecture.md":"257d61f4aa87f482e2aae8cbf07f64fad1f9a316","docs/configuration.md":"b5996ee0182f4ee61761a35f5a6921ddf87b7cd7","docs/faq.md":"c42f7cf70a8b9d7ac9c2921c437676a549372fb9","docs/man/polyglot-ffi-clean.1":"72f7676c289e8dc02b6968cd18d36d1b785cf1d8","docs/man/polyglot-ffi-config.5":"60e7db817d496b2dd601571459bc6b473c7719ae","docs/man/polyglot-ffi-generate.1":"2d21918abc6d803be6d2b0368cf52e9b86e53bdd","docs/man/polyglot-ffi-init.1":"0acbbc985f0f3ba53c115ae505f64fe1d023d777","docs/man/polyglot-ffi-watch.1":"7ea5df5e0bf75bcfaffcc2b6b0edb15bfde99723","docs/man/polyglot-ffi.1":"a10f33e8a2d4fdf006defd0cc9c7180c05c364a8","docs/quick_reference.md":"d4409c5090f23ef396bf8bd2007942e0c5d0c7aa","docs/quickstart.md":"c189c42f90be955d2134ae6604ac7caff42b6535","examples/simple-math/polyglot.toml":"3eebb15dc79cf0074b12d00f68d737ef27272ac4","polyglot.toml.example":"984f68e1d608bdd1e754c16b551bc8d58021ca6a","src/polyglot_ffi/cli/main.py":"99072bd21697ece6e096ac6865c3ed379882c6fc","src/polyglot_ffi/commands/clean.py":"098a63f02b817f35edec7665879de477d9761b59","src/polyglot_ffi/commands/generate.py":"01ca77330ceb0eb58e7d4ab8f560be139e52a4a4","src/polyglot_ffi/commands/init.py":"cdb9c38f1cf4de5b31aaf9ad1cf94ed6b1706c3f","src/polyglot_ffi/commands/watch.py":"72a85086d9adc882aa14ce60484159b7690a310c","src/polyglot_ffi/core/config.py":"a9cc49ee8371c7c3fd950267cb60a43a41e3581c","src/polyglot_ffi/core/jobs.py":"bd09caf71a1ec3a6c85226486de5894e419d057c","src/polyglot_ffi/generators/dune_gen.py":"094e37786a9f450e2f19ae9f409ccb2d395c7914","src/polyglot_ffi/generators/python_gen.py":"e73965a437039edda383b1426c4c43465d9bb5a2","src/polyglot_ffi/utils/naming.py":"28b3bd209f33428ff4962e9f672b65fa0f0d9caf","tests/integration/test_cli_commands.py":"9032c07e350f8c29bcfb58143b93ba00cbbf45ce","tests/integration/test_generate_cli.py":"998241bb51e6d6a02ef5ba5a850664bd64ea58b2","tests/integration/test_init_build.py":"b07281711996a20fe142df2930bc9bebc980afb4","tests/integration/test_runtime_marshaling.py":"bd58c33c268559dd63751cbf7cd26b6f63d60d7f","tests/unit/test_generators.py":"68780976901c7934ed5ebe6821a9880e4da2706f","tests/unit/test_init.py":"17850ecad05803392c6719ba3b2c91bb6f6f588e","tests/unit/test_jobs.py":"b42dad428f452823fbf81eacfac5f5b60f8706ae"},"digest":"3bbb7f4831fc692ced88179b600eaf44148fdb221d5c440a721851f56b5755bd"}
+}
