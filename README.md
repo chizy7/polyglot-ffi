@@ -1,6 +1,12 @@
-# Polyglot FFI
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chizy7/polyglot-ffi/master/assets/polyglot-ffi-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/chizy7/polyglot-ffi/master/assets/polyglot-ffi-logo-light.png">
+    <img alt="Polyglot FFI" src="https://raw.githubusercontent.com/chizy7/polyglot-ffi/master/assets/polyglot-ffi-logo-light.png" width="360">
+  </picture>
+</h1>
 
-**Automatic FFI bindings generator for polyglot projects**
+<p align="center"><strong>Automatic FFI bindings generator for polyglot projects</strong></p>
 
 [![PyPI version](https://img.shields.io/pypi/v/polyglot-ffi.svg)](https://pypi.org/project/polyglot-ffi/)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org)
