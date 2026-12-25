@@ -190,7 +190,7 @@ Proper memory management:
 - String ownership handled
 - GC-safe conversions
 
-### Current Release (v0.6.0)
+### Current Release (v0.6.1)
 
 - **One marshaling scheme for every type** - options, lists, tuples, records and variants nest freely, as parameters and results
 - **More types** - `bytes`, `char`, `int32`, `int64`, `nativeint`, labelled and optional arguments
