@@ -1,10 +1,10 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chizy7/polyglot-ffi/master/assets/polyglot-ffi-logo-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/chizy7/polyglot-ffi/master/assets/polyglot-ffi-logo-light.png">
     <img alt="Polyglot FFI" src="https://raw.githubusercontent.com/chizy7/polyglot-ffi/master/assets/polyglot-ffi-logo-light.png" width="360">
   </picture>
-</p>
+</h1>
 
 <p align="center"><strong>Automatic FFI bindings generator for polyglot projects</strong></p>
 
