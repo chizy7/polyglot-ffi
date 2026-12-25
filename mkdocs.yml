@@ -9,6 +9,8 @@ edit_uri: edit/master/docs/
 
 theme:
   name: material
+  logo: assets/logo-header.svg
+  favicon: assets/favicon.svg
   palette:
     # Light mode
     - media: "(prefers-color-scheme: light)"
