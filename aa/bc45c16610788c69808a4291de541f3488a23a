@@ -1,0 +1,86 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_e66cf7eb23d8ab 10-16
+pyproject.toml
+  s_1b84d8749be223::t_36808a52b6ebff 7,48,57-59
+src/polyglot_ffi/__init__.py
+  s_1b84d8749be223::t_36808a52b6ebff 5
+src/polyglot_ffi/cli/main.py
+  s_1b84d8749be223::t_36808a52b6ebff 5-6,15-16,21,379-385,387-389,398-406,411,415
+  s_1b84d8749be223::t_155de04279f81d 390-395
+  s_1b84d8749be223::t_d1ce4ac8541f4c 407-410
+tests/unit/test_entry_point.py
+  s_1b84d8749be223::t_dcee1b63be7ad7 1-105,107-140,142-143,155,158,160-166
+  s_1b84d8749be223::t_d1ce4ac8541f4c 106
+  s_1b84d8749be223::t_155de04279f81d 141,144-154,156-157,159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "aabc45c16610788c69808a4291de541f3488a23a",
+  "branch": "chore/single-source-version",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:01e9757f0896e1c2295ba111d865c0c8ccb00fd8b766cfde0b3f88840b78ea29",
+      "total_additions": 223,
+      "total_deletions": 14,
+      "accepted_lines": 215,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:01e9757f0896e1c2295ba111d865c0c8ccb00fd8b766cfde0b3f88840b78ea29",
+      "stats": {
+        "total_additions": 223,
+        "total_deletions": 14,
+        "accepted_lines": 215,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 7,
+            "total_deletions": 0,
+            "accepted_lines": 7,
+            "overriden_lines": 0
+          },
+          "pyproject.toml": {
+            "total_additions": 6,
+            "total_deletions": 2,
+            "accepted_lines": 5,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/__init__.py": {
+            "total_additions": 1,
+            "total_deletions": 0,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/cli/main.py": {
+            "total_additions": 38,
+            "total_deletions": 7,
+            "accepted_lines": 36,
+            "overriden_lines": 0
+          },
+          "tests/unit/test_entry_point.py": {
+            "total_additions": 171,
+            "total_deletions": 5,
+            "accepted_lines": 166,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"aabc45c16610788c69808a4291de541f3488a23a","tree":"4cf1286e5a62e3e7e81edc57f560e6ffe01ce7f4","files":{"CHANGELOG.md":"6791aa0f43e4b6e7d4d88977e6cf7fe3fbf7e0d7","pyproject.toml":"b93c039db91bc96dea8bc65017bb7d58c983d9f4","src/polyglot_ffi/__init__.py":"7c37ebd380fd9c0deed03889aa3a725cc336a57b","src/polyglot_ffi/cli/main.py":"7fafe5fefdb33b50150601e995108ee98a6d752e","tests/unit/test_entry_point.py":"3b6708452821932707e38e6582cd7d8e48c81490"},"digest":"d74c7f6a12a73a016f0be28ad5e91529e3db962a4d2656bfe7216c29a4fac1ed"}
+}
