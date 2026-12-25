@@ -1,0 +1,131 @@
+assets/polyglot-ffi-favicon.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-12
+assets/polyglot-ffi-icon-dark.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-20
+assets/polyglot-ffi-icon-light.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-20
+assets/polyglot-ffi-logo-dark.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-33
+assets/polyglot-ffi-logo-light.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-33
+docs/assets/favicon.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-12
+docs/assets/logo-dark.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-33
+docs/assets/logo-header.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-16
+docs/assets/logo-light.svg
+  s_1b84d8749be223::t_8797fc3cd6eaa3 1-33
+docs/index.md
+  s_1b84d8749be223::t_e24185e8f17a4c 1,4-5
+  s_1b84d8749be223::t_8797fc3cd6eaa3 2-3
+mkdocs.yml
+  s_1b84d8749be223::t_8797fc3cd6eaa3 12-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "6b615cf1428223bf0a596cbc73b4d4d64b89265c",
+  "branch": "docs/site-logo",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:fede2e9adb2589d112fa38f0a658600748bc1423007194f215d22187255bc3ae",
+      "total_additions": 223,
+      "total_deletions": 4,
+      "accepted_lines": 219,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:fede2e9adb2589d112fa38f0a658600748bc1423007194f215d22187255bc3ae",
+      "stats": {
+        "total_additions": 223,
+        "total_deletions": 4,
+        "accepted_lines": 219,
+        "overriden_lines": 0,
+        "files": {
+          "assets/polyglot-ffi-favicon.svg": {
+            "total_additions": 12,
+            "total_deletions": 0,
+            "accepted_lines": 12,
+            "overriden_lines": 0
+          },
+          "assets/polyglot-ffi-icon-dark.svg": {
+            "total_additions": 20,
+            "total_deletions": 0,
+            "accepted_lines": 20,
+            "overriden_lines": 0
+          },
+          "assets/polyglot-ffi-icon-light.svg": {
+            "total_additions": 20,
+            "total_deletions": 0,
+            "accepted_lines": 20,
+            "overriden_lines": 0
+          },
+          "assets/polyglot-ffi-logo-dark.svg": {
+            "total_additions": 33,
+            "total_deletions": 0,
+            "accepted_lines": 33,
+            "overriden_lines": 0
+          },
+          "assets/polyglot-ffi-logo-light.svg": {
+            "total_additions": 33,
+            "total_deletions": 0,
+            "accepted_lines": 33,
+            "overriden_lines": 0
+          },
+          "docs/assets/favicon.svg": {
+            "total_additions": 12,
+            "total_deletions": 0,
+            "accepted_lines": 12,
+            "overriden_lines": 0
+          },
+          "docs/assets/logo-dark.svg": {
+            "total_additions": 33,
+            "total_deletions": 0,
+            "accepted_lines": 33,
+            "overriden_lines": 0
+          },
+          "docs/assets/logo-header.svg": {
+            "total_additions": 16,
+            "total_deletions": 0,
+            "accepted_lines": 16,
+            "overriden_lines": 0
+          },
+          "docs/assets/logo-light.svg": {
+            "total_additions": 33,
+            "total_deletions": 0,
+            "accepted_lines": 33,
+            "overriden_lines": 0
+          },
+          "docs/index.md": {
+            "total_additions": 7,
+            "total_deletions": 2,
+            "accepted_lines": 5,
+            "overriden_lines": 0
+          },
+          "mkdocs.yml": {
+            "total_additions": 4,
+            "total_deletions": 2,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"6b615cf1428223bf0a596cbc73b4d4d64b89265c","tree":"64c5127eaba25779502839935de963c6c74861c5","files":{"assets/polyglot-ffi-favicon.svg":"41890eb09306589b5148f8e69b77503c71ed35d4","assets/polyglot-ffi-icon-dark.svg":"c64e0b529ec2569de77caefa343b03746a7bbbfa","assets/polyglot-ffi-icon-light.svg":"8709117bf3382b8b4298c71893222f2824cd64ec","assets/polyglot-ffi-logo-dark.svg":"0fa519b8931465498dd3473d50a268862c958388","assets/polyglot-ffi-logo-light.svg":"ab4541089bb474551e6b93b00828d22f29779543","docs/assets/favicon.svg":"41890eb09306589b5148f8e69b77503c71ed35d4","docs/assets/logo-dark.svg":"0fa519b8931465498dd3473d50a268862c958388","docs/assets/logo-header.svg":"15f9754f005bf6596f247822ce81b32a8c7b9bbe","docs/assets/logo-light.svg":"ab4541089bb474551e6b93b00828d22f29779543","docs/index.md":"0e69b31d0678b1830088a668490c3dc94bc58fe4","mkdocs.yml":"edf241156ad83d708c9586e62d62fb63e4b485c4"},"digest":"4bb6d1231dc2e78d0c39e2d260c2e97944ddfbb6d0f0eebe80293e668c3d3ee1"}
+}
