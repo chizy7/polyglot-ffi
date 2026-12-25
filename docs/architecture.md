@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Version:** v0.6.0
+**Version:** v0.6.1
 
 Polyglot FFI uses a multi-stage pipeline to generate FFI bindings:
 
@@ -284,7 +284,7 @@ generated/
 
 ## Testing Strategy
 
-**Current Status (v0.6.0):**
+**Current Status (v0.6.1):**
 - **Over 1000 tests passing**, 170 of which build and run generated bindings with a real OCaml toolchain
 - **99% code coverage**
 - **Comprehensive test suite** covering all components

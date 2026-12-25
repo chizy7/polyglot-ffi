@@ -24,7 +24,7 @@ Polyglot FFI is an automatic Foreign Function Interface (FFI) bindings generator
 
 ### Is it production-ready?
 
-Version 0.6.0 is tested with:
+Version 0.6.1 is tested with:
 - Over 1000 tests, 170 of which build and run generated bindings with a real OCaml toolchain
 - 99% code coverage
 - Full CI/CD pipeline
