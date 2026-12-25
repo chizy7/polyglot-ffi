@@ -1,0 +1,165 @@
+CHANGELOG.md
+  s_1b84d8749be223::t_0480839e0ea994 10-11,514-515
+  s_1b84d8749be223::t_e66cf7eb23d8ab 12-20
+ROADMAP.md
+  s_1b84d8749be223::t_0480839e0ea994 11
+docs/architecture.md
+  s_1b84d8749be223::t_0480839e0ea994 5,287
+docs/faq.md
+  s_1b84d8749be223::t_0480839e0ea994 27
+docs/index.md
+  s_1b84d8749be223::t_0480839e0ea994 193
+docs/installation.md
+  s_1b84d8749be223::t_0480839e0ea994 141,209
+docs/man/polyglot-ffi-check.1
+  s_1b84d8749be223::t_0480839e0ea994 1
+docs/man/polyglot-ffi-clean.1
+  s_1b84d8749be223::t_0480839e0ea994 1
+docs/man/polyglot-ffi-config.5
+  s_1b84d8749be223::t_0480839e0ea994 1
+docs/man/polyglot-ffi-generate.1
+  s_1b84d8749be223::t_0480839e0ea994 1
+docs/man/polyglot-ffi-init.1
+  s_1b84d8749be223::t_0480839e0ea994 1
+docs/man/polyglot-ffi-watch.1
+  s_1b84d8749be223::t_0480839e0ea994 1
+docs/man/polyglot-ffi.1
+  s_1b84d8749be223::t_0480839e0ea994 1
+docs/quick_reference.md
+  s_1b84d8749be223::t_0480839e0ea994 243
+docs/quickstart.md
+  s_1b84d8749be223::t_0480839e0ea994 25,434
+docs/type-mapping.md
+  s_1b84d8749be223::t_0480839e0ea994 3
+src/polyglot_ffi/__init__.py
+  s_1b84d8749be223::t_36808a52b6ebff 5
+  s_1b84d8749be223::t_0480839e0ea994 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "8b892533876447944a224bd3c2660280d8e7da26",
+  "prompts": {},
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:650f166c80ae8d0bbc7e8d2f0057d8013455e3c72bfc8793a97b6ed15d671d0b",
+      "stats": {
+        "total_additions": 23,
+        "total_deletions": 20,
+        "accepted_lines": 23,
+        "overriden_lines": 0,
+        "files": {
+          "CHANGELOG.md": {
+            "total_additions": 4,
+            "total_deletions": 1,
+            "accepted_lines": 4,
+            "overriden_lines": 0
+          },
+          "ROADMAP.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/architecture.md": {
+            "total_additions": 2,
+            "total_deletions": 2,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "docs/faq.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/index.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/installation.md": {
+            "total_additions": 2,
+            "total_deletions": 2,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-check.1": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-clean.1": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-config.5": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-generate.1": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-init.1": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi-watch.1": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/man/polyglot-ffi.1": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/quick_reference.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "docs/quickstart.md": {
+            "total_additions": 2,
+            "total_deletions": 2,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          },
+          "docs/type-mapping.md": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          },
+          "src/polyglot_ffi/__init__.py": {
+            "total_additions": 1,
+            "total_deletions": 1,
+            "accepted_lines": 1,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"8b892533876447944a224bd3c2660280d8e7da26","tree":"cfe58a34d13c04dc2940b640a9be5038175b76dd","files":{"CHANGELOG.md":"19f043ba9f64647444a8f3d49dbaf591d0a67171","ROADMAP.md":"051b8526436ccf99607db0c05162f972e7cf60c0","docs/architecture.md":"500468ee0f17031b70654b4a20a6bd526d60aeb3","docs/faq.md":"cf2f0bcd04b38d82c2cdc48e9b838955cfb86c10","docs/index.md":"610f9975e7e17b1b354ea643b08a46db490e6fe3","docs/installation.md":"962e10e2139e6566c3d895b9930146a767cb19fb","docs/man/polyglot-ffi-check.1":"533a13f3df33d995a382f20214fe079ebac10427","docs/man/polyglot-ffi-clean.1":"b387a839652181085ffeb7bfed50039beb044258","docs/man/polyglot-ffi-config.5":"2fa4ec8460138762fdd340733cf073b1a34b4331","docs/man/polyglot-ffi-generate.1":"b23803511f29e42eb04977783b3bbce7f3f23bf9","docs/man/polyglot-ffi-init.1":"ee7e0c44e1aa34eb9ee127bb3ea6cb4a240ff523","docs/man/polyglot-ffi-watch.1":"01c663480706d97560c1110ed72e70769e638f74","docs/man/polyglot-ffi.1":"80403fdceea5b958725dfb849a6f23b788cbdc81","docs/quick_reference.md":"2708f8f20fcbd8c3e7b2ffe93bc5e1996748033c","docs/quickstart.md":"2311f9839a4386946e18e738d5a7fa9c557a19c7","docs/type-mapping.md":"28bd8f98f155b4c8b642214aabd82852e7b655a2","src/polyglot_ffi/__init__.py":"31d4a2dc6f7be0c253e6f8629cd16bcb1f0fb26f"},"digest":"d1e46e79e3c2fe9e6295d9a4b4a7dda84c041c28c3ebf232bbd9a721aa8a8112"}
+}
