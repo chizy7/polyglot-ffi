@@ -1,4 +1,9 @@
-# Polyglot FFI Documentation
+<p align="center" markdown>
+  ![Polyglot FFI](assets/logo-light.svg#only-light){ width="420" }
+  ![Polyglot FFI](assets/logo-dark.svg#only-dark){ width="420" }
+</p>
+
+# Documentation
 
 Welcome to Polyglot FFI! This tool automatically generates FFI (Foreign Function Interface) bindings between programming languages, eliminating the tedious boilerplate of manual ctypes, C stubs, and wrapper code.
 
