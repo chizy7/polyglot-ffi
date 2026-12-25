@@ -8,15 +8,22 @@
 
 <p align="center"><strong>Automatic FFI bindings generator for polyglot projects</strong></p>
 
-[![PyPI version](https://img.shields.io/pypi/v/polyglot-ffi.svg)](https://pypi.org/project/polyglot-ffi/)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org)
-[![Build](https://github.com/chizy7/polyglot-ffi/actions/workflows/ci.yml/badge.svg)](https://github.com/chizy7/polyglot-ffi/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/chizy7/polyglot-ffi/branch/master/graph/badge.svg)](https://codecov.io/gh/chizy7/polyglot-ffi)
-[![Documentation](https://img.shields.io/badge/docs-latest-brightgreen.svg)](https://polyglotffi.com/)
+<p align="center">
+  <a href="https://pypi.org/project/polyglot-ffi/"><img alt="PyPI version" src="https://img.shields.io/pypi/v/polyglot-ffi.svg"></a>
+  <a href="https://www.python.org"><img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-blue.svg"></a>
+  <a href="https://github.com/chizy7/polyglot-ffi/actions/workflows/ci.yml"><img alt="Build" src="https://github.com/chizy7/polyglot-ffi/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://codecov.io/gh/chizy7/polyglot-ffi"><img alt="codecov" src="https://codecov.io/gh/chizy7/polyglot-ffi/branch/master/graph/badge.svg"></a>
+  <a href="https://polyglotffi.com/"><img alt="Documentation" src="https://img.shields.io/badge/docs-latest-brightgreen.svg"></a>
+</p>
 
-Stop writing FFI boilerplate. Start building amazing things.
+<p align="center">Stop writing FFI boilerplate. Start building amazing things.</p>
 
-**[Full Documentation](https://polyglotffi.com/)** | [Quickstart](https://polyglotffi.com/quickstart/) | [API Reference](https://polyglotffi.com/api/) | [Type Mapping](https://polyglotffi.com/type-mapping/)
+<p align="center">
+  <strong><a href="https://polyglotffi.com/">Full Documentation</a></strong> |
+  <a href="https://polyglotffi.com/quickstart/">Quickstart</a> |
+  <a href="https://polyglotffi.com/api/">API Reference</a> |
+  <a href="https://polyglotffi.com/type-mapping/">Type Mapping</a>
+</p>
 
 ## What is Polyglot FFI?
 
