@@ -2,6 +2,8 @@
 Command-line interface for Polyglot FFI.
 """
 
+import errno
+import os
 import sys
 from pathlib import Path
 
@@ -10,11 +12,13 @@ from rich.console import Console
 from rich.markup import escape
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
+from polyglot_ffi import __version__
+
 console = Console()
 
 
 @click.group()
-@click.version_option(version="0.6.0", prog_name="polyglot-ffi")
+@click.version_option(version=__version__, prog_name="polyglot-ffi")
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output")
 @click.pass_context
 def cli(ctx: click.Context, verbose: bool) -> None:
@@ -372,16 +376,43 @@ def clean(ctx: click.Context, all: bool, dry_run: bool, yes: bool, verbose: bool
         sys.exit(1)
 
 
-def main() -> None:
-    """Main entry point for the CLI."""
+def main(args: list[str] | None = None) -> None:
+    """
+    Entry point of the `polyglot-ffi` command and of `python -m polyglot_ffi`.
+
+    click is run without its own exit handling, so that Ctrl-C ends with the
+    conventional status 130 and an unexpected error is reported in one line.
+    """
     try:
-        cli(obj={})
-    except KeyboardInterrupt:
+        # Without standalone mode click returns the exit code of --help and
+        # --version, and raises its usage errors instead of printing them
+        status = cli.main(args=args, prog_name="polyglot-ffi", obj={}, standalone_mode=False)
+    except (KeyboardInterrupt, click.Abort) as e:
+        # click turns Ctrl-C into Abort, keeping the interrupt as its cause. An
+        # Abort without one is a prompt that was declined or got no answer.
+        if isinstance(e, click.Abort) and not isinstance(e.__cause__, KeyboardInterrupt):
+            click.echo("Aborted!", err=True)
+            sys.exit(1)
         console.print("\n[yellow]Interrupted by user[/yellow]")
         sys.exit(130)
+    except click.ClickException as e:
+        e.show()
+        sys.exit(e.exit_code)
+    except OSError as e:
+        if e.errno != errno.EPIPE:
+            console.print(f"[red]Unexpected error:[/red] {escape(str(e))}")
+            sys.exit(1)
+        # The reader went away (`polyglot-ffi ... | head`): nothing left to say.
+        # Point stdout elsewhere so that flushing it at exit cannot fail again.
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except (OSError, ValueError):  # stdout is not a real file
+            pass
+        sys.exit(1)
     except Exception as e:
         console.print(f"[red]Unexpected error:[/red] {escape(str(e))}")
         sys.exit(1)
+    sys.exit(status if isinstance(status, int) else 0)
 
 
 if __name__ == "__main__":
