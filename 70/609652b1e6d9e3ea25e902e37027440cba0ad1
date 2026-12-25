@@ -1,0 +1,50 @@
+README.md
+  s_1b84d8749be223::t_ce80513797a4f6 1,7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "autter_version": "3.16.0",
+  "base_commit_sha": "70609652b1e6d9e3ea25e902e37027440cba0ad1",
+  "branch": "docs/readme-logo",
+  "prompts": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:28d9eabdf4f663af1bc65798562f5585e699d4b8705882a81de6c9566c2c1943",
+      "total_additions": 2,
+      "total_deletions": 2,
+      "accepted_lines": 2,
+      "overriden_lines": 0
+    }
+  },
+  "sessions": {
+    "s_1b84d8749be223": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ddf060d4-d476-4ef1-acba-cb3018388a4a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Chizy <chizy7@gmail.com>",
+      "messages_url": "cas:28d9eabdf4f663af1bc65798562f5585e699d4b8705882a81de6c9566c2c1943",
+      "stats": {
+        "total_additions": 2,
+        "total_deletions": 2,
+        "accepted_lines": 2,
+        "overriden_lines": 0,
+        "files": {
+          "README.md": {
+            "total_additions": 2,
+            "total_deletions": 2,
+            "accepted_lines": 2,
+            "overriden_lines": 0
+          }
+        }
+      }
+    }
+  },
+  "integrity": {"v":1,"commit":"70609652b1e6d9e3ea25e902e37027440cba0ad1","tree":"bfffce8beb161f3f00c3db92a8807b33e478abfe","files":{"README.md":"7c8b772e9711c7e10511a3c429c1d501e8dc156e"},"digest":"628ac96f919fed2b98b68a38f63bd4e61530cfad76dd766961df49c845944673"}
+}
